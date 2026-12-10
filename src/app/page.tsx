@@ -28,7 +28,7 @@ export default async function HomePage() {
             <div className='flex gap-3 justify-center'>
                <Link
                   href='/auth/register'
-                  className='bg-accent-blue hover:bg-blue-700 text-white font-medium px-6 py-2.5 rounded-lg transition-colors text-sm'
+                  className='bg-primary hover:bg-primary-hover text-white font-medium px-6 py-2.5 rounded-lg transition-colors text-sm'
                >
                   Get started free
                </Link>

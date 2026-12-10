@@ -38,15 +38,22 @@ export default async function DashboardLayout({
             position='bottom-right'
             toastOptions={{
                style: {
-                  background: '#141414',
-                  color: '#ededed',
-                  border: '1px solid #262626',
+                  background: 'var(--slate-2)',
+                  color: 'var(--slate-12)',
+                  border: '1px solid var(--slate-6)',
+                  boxShadow: 'inset 0 1px 0 rgba(255, 255, 255, 0.04)',
                },
                success: {
-                  iconTheme: { primary: '#22c55e', secondary: '#141414' },
+                  iconTheme: {
+                     primary: 'var(--green-9)',
+                     secondary: 'var(--slate-1)',
+                  },
                },
                error: {
-                  iconTheme: { primary: '#ef4444', secondary: '#141414' },
+                  iconTheme: {
+                     primary: 'var(--red-9)',
+                     secondary: 'var(--slate-1)',
+                  },
                },
             }}
          />

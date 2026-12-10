@@ -220,7 +220,7 @@ export default function TaskList({ initialTasks, userName }: TaskListProps) {
                         setEditTask(null);
                         setShowAi(false);
                      }}
-                     className='bg-accent-blue hover:bg-blue-700 text-white text-sm font-semibold px-5 py-2.5 rounded-lg transition-colors'
+                     className='bg-primary hover:bg-primary-hover text-white text-sm font-semibold px-5 py-2.5 rounded-lg transition-colors'
                   >
                      + New Task
                   </button>
@@ -230,7 +230,7 @@ export default function TaskList({ initialTasks, userName }: TaskListProps) {
                         setShowForm(false);
                         setEditTask(null);
                      }}
-                     className='flex items-center gap-2 hover:text-purple-700 text-white text-sm font-medium px-5 py-2.5 rounded-lg transition-colors'
+                     className='flex items-center gap-2 text-content-primary hover:text-accent-purple text-sm font-medium px-5 py-2.5 rounded-lg transition-colors'
                   >
                      <span className='text-base leading-none'>
                         <Bot size={18} />
@@ -272,7 +272,7 @@ export default function TaskList({ initialTasks, userName }: TaskListProps) {
 
             {/* Right — carousel */}
             <div className='flex flex-col gap-4'>
-               <div className='bg-dark-card border border-dark-border rounded-xl flex flex-col h-80'>
+               <div className='bg-dark-card border border-dark-border rounded-xl shadow-card flex flex-col h-80'>
                   {/* Carousel header */}
                   <div className='flex-shrink-0 flex items-center justify-between px-5 py-3.5 border-b border-dark-border'>
                      <div className='flex gap-1'>
@@ -287,7 +287,7 @@ export default function TaskList({ initialTasks, userName }: TaskListProps) {
                               }`}
                            >
                               {tab.label}
-                              <span className='ml-1.5 tabular-nums opacity-50'>
+                              <span className='ml-1.5 tabular-nums opacity-80'>
                                  {
                                     tasks.filter((t) => t.status === tab.key)
                                        .length
@@ -364,7 +364,7 @@ export default function TaskList({ initialTasks, userName }: TaskListProps) {
          )}
 
          {/* ── Filters ── */}
-         <div className='bg-dark-card border border-dark-border rounded-xl p-4 mb-4 flex flex-wrap gap-3'>
+         <div className='bg-dark-card border border-dark-border rounded-xl shadow-card p-4 mb-4 flex flex-wrap gap-3'>
             <input
                type='text'
                placeholder='Search tasks...'
@@ -372,7 +372,7 @@ export default function TaskList({ initialTasks, userName }: TaskListProps) {
                onChange={(e) =>
                   setFilters((f) => ({ ...f, search: e.target.value }))
                }
-               className='bg-dark-hover text-content-primary border border-dark-border rounded-lg px-3 py-1.5 text-sm flex-1 min-w-[160px] placeholder:text-content-muted focus:outline-none focus:ring-2 focus:ring-accent-blue focus:border-transparent transition-colors'
+               className='bg-dark-input text-content-primary border border-dark-border hover:border-dark-border2 rounded-lg px-3 py-1.5 text-sm flex-1 min-w-[160px] placeholder:text-content-muted focus:outline-none focus:ring-2 focus:ring-focus focus:border-transparent transition-colors'
             />
 
             <Select<TaskStatus | 'all'>
@@ -451,7 +451,7 @@ export default function TaskList({ initialTasks, userName }: TaskListProps) {
 
          {(showForm || editTask) && (
             <div className='fixed inset-0 bg-black/60 backdrop-blur-sm flex items-center justify-center z-50 p-4'>
-               <div className='bg-dark-card border border-dark-border rounded-xl w-full max-w-lg max-h-[90vh] overflow-y-auto'>
+               <div className='bg-dark-card border border-dark-border rounded-xl shadow-card w-full max-w-lg max-h-[90vh] overflow-y-auto'>
                   <div className='flex items-center justify-between p-5 border-b border-dark-border'>
                      <h2 className='font-semibold text-content-primary'>
                         {editTask ? 'Edit task' : 'New task'}
@@ -486,7 +486,7 @@ export default function TaskList({ initialTasks, userName }: TaskListProps) {
 
          {deleteId && (
             <div className='fixed inset-0 bg-black/60 backdrop-blur-sm flex items-center justify-center z-50 p-4'>
-               <div className='bg-dark-card border border-dark-border rounded-xl p-6 w-full max-w-sm'>
+               <div className='bg-dark-card border border-dark-border rounded-xl shadow-card p-6 w-full max-w-sm'>
                   <h3 className='text-content-primary font-semibold text-base mb-2'>
                      Delete task?
                   </h3>
@@ -503,7 +503,7 @@ export default function TaskList({ initialTasks, userName }: TaskListProps) {
                      <button
                         onClick={confirmDelete}
                         disabled={deleteLoading}
-                        className='flex-1 bg-accent-red hover:bg-red-700 disabled:opacity-50 text-white font-medium py-2 rounded-lg text-sm transition-colors'
+                        className='flex-1 bg-danger hover:bg-danger-hover disabled:opacity-50 text-white font-medium py-2 rounded-lg text-sm transition-colors'
                      >
                         {deleteLoading ? 'Deleting...' : 'Delete'}
                      </button>

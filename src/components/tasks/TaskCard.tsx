@@ -16,18 +16,17 @@ interface TaskCardProps {
    onDelete: () => void;
 }
 
+// Pill tones (globals.css): Radix step 3 bg, step 6 border, step 11 text.
 const priorityStyles = {
-   high: 'text-xs px-2 py-0.5 rounded-full font-medium bg-red-950 text-red-400 border border-red-900',
-   medium:
-      'text-xs px-2 py-0.5 rounded-full font-medium bg-amber-950 text-amber-400 border border-amber-900',
-   low: 'text-xs px-2 py-0.5 rounded-full font-medium bg-green-950 text-green-400 border border-green-900',
+   high: 'pill tone-red',
+   medium: 'pill tone-amber',
+   low: 'pill tone-green',
 };
 
 const statusStyles = {
-   todo: 'text-xs px-2 py-0.5 rounded-full font-medium bg-zinc-900 text-zinc-400 border border-zinc-800',
-   'in-progress':
-      'text-xs px-2 py-0.5 rounded-full font-medium bg-blue-950 text-blue-400 border border-blue-900',
-   done: 'text-xs px-2 py-0.5 rounded-full font-medium bg-green-950 text-green-400 border border-green-900',
+   todo: 'pill tone-slate',
+   'in-progress': 'pill tone-blue',
+   done: 'pill tone-green',
 };
 
 export default function TaskCard({
@@ -69,7 +68,7 @@ export default function TaskCard({
                ? ({ '--i': enterIndex } as CSSProperties)
                : undefined
          }
-         className={`bg-dark-card border border-dark-border rounded-xl p-4 transition-all ${enterIndex !== undefined ? 'animate-enter' : ''} ${task.status === 'done' ? 'opacity-60' : ''}`}
+         className={`bg-dark-card border border-dark-border rounded-xl shadow-card p-4 transition-all ${enterIndex !== undefined ? 'animate-enter' : ''} ${task.status === 'done' ? 'opacity-80' : ''}`}
       >
          <div className='flex items-start gap-3'>
             <button
@@ -80,7 +79,7 @@ export default function TaskCard({
                   )
                }
                disabled={statusPending}
-               className={`mt-0.5 w-6 h-6 rounded-full border-2 flex-shrink-0 flex items-center justify-center transition-colors disabled:cursor-not-allowed ${task.status === 'done' ? 'bg-green-500 border-green-500 text-white' : 'border-dark-border enabled:hover:border-green-400'}`}
+               className={`mt-0.5 w-6 h-6 rounded-full border-2 flex-shrink-0 flex items-center justify-center transition-colors disabled:cursor-not-allowed ${task.status === 'done' ? 'bg-success border-success text-dark-page' : 'border-dark-border enabled:hover:border-accent-green'}`}
                aria-label={
                   task.status === 'done' ? 'Mark as todo' : 'Mark as done'
                }
@@ -104,7 +103,7 @@ export default function TaskCard({
                >
                   {task.title}
                   {task.ai_generated && (
-                     <span className='ml-2 inline-flex items-center gap-1 text-xs text-purple-400 bg-purple-950 px-1.5 py-0.5 rounded-full'>
+                     <span className='ml-2 inline-flex items-center gap-1 text-xs font-medium px-1.5 py-0.5 rounded-full border tone-purple'>
                         <Bot size={14} />
                         <span>AI</span>
                      </span>
@@ -126,11 +125,11 @@ export default function TaskCard({
                   <span className={statusStyles[task.status]}>
                      {task.status}
                   </span>
-                  <span className='text-xs px-2 py-0.5 rounded-full bg-zinc-900 text-zinc-400 border border-zinc-800'>
+                  <span className='pill tone-slate'>
                      {task.category}
                   </span>
                   {task.estimated_minutes && (
-                     <span className='text-xs px-2 py-0.5 rounded-full bg-blue-950 text-blue-400'>
+                     <span className='pill tone-cyan'>
                         ⏱ {task.estimated_minutes}m
                      </span>
                   )}
@@ -199,7 +198,7 @@ export default function TaskCard({
                                     type='checkbox'
                                     checked={subtask.completed}
                                     onChange={() => toggleSubtask(subtask.id)}
-                                    className='rounded text-blue-500'
+                                    className='rounded accent-[var(--blue-9)]'
                                  />
                                  <span
                                     className={`text-xs ${subtask.completed ? 'line-through text-content-muted' : 'text-content-secondary'}`}

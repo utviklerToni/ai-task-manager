@@ -16,7 +16,7 @@ interface TaskFormProps {
 }
 
 const inputClass =
-   'w-full bg-dark-hover text-content-primary border border-dark-border rounded-lg px-3 py-2 text-sm placeholder:text-content-muted focus:outline-none focus:ring-2 focus:ring-accent-blue focus:border-transparent transition-colors';
+   'w-full bg-dark-input text-content-primary border border-dark-border hover:border-dark-border2 rounded-lg px-3 py-2 text-sm placeholder:text-content-muted focus:outline-none focus:ring-2 focus:ring-focus focus:border-transparent transition-colors';
 
 const labelClass = 'block text-sm text-content-secondary mb-1.5';
 
@@ -207,7 +207,7 @@ export default function TaskForm({ task, onSubmit, onCancel }: TaskFormProps) {
                type='button'
                onClick={handleAiSuggest}
                disabled={aiLoading || !title.trim()}
-               className='w-full border border-accent-purple text-accent-purple hover:bg-purple-950 text-sm font-medium py-2 rounded-lg transition-colors disabled:opacity-40'
+               className='w-full border border-accent-purple text-accent-purple hover:bg-ai-subtle text-sm font-medium py-2 rounded-lg transition-colors disabled:opacity-40'
             >
                ✦ AI: Suggest priority & estimate
             </button>
@@ -257,7 +257,7 @@ export default function TaskForm({ task, onSubmit, onCancel }: TaskFormProps) {
             )}
 
             {aiError && (
-               <p role='alert' className='text-xs text-accent-anthropic'>
+               <p role='alert' className='text-xs text-accent-red'>
                   {aiError}
                </p>
             )}
@@ -266,7 +266,7 @@ export default function TaskForm({ task, onSubmit, onCancel }: TaskFormProps) {
                <button
                   type='submit'
                   disabled={loading || !title.trim()}
-                  className='flex-1 bg-accent-blue hover:bg-blue-700 disabled:opacity-50 disabled:cursor-not-allowed text-white font-medium py-2 rounded-lg text-sm transition-colors'
+                  className='flex-1 bg-primary hover:bg-primary-hover disabled:opacity-50 disabled:cursor-not-allowed text-white font-medium py-2 rounded-lg text-sm transition-colors'
                >
                   {loading ? (
                      <Loader2 className='w-4 h-4 animate-spin mx-auto' />

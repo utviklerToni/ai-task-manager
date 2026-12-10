@@ -5,7 +5,7 @@ import Skeleton from '@/components/ui/Skeleton';
 
 function SkeletonTaskCard({ wide }: { wide: boolean }) {
    return (
-      <div className='bg-dark-card border border-dark-border rounded-xl p-4'>
+      <div className='bg-dark-card border border-dark-border rounded-xl shadow-card p-4'>
          <div className='flex items-start gap-3'>
             {/* Status circle */}
             <Skeleton className='mt-0.5 w-6 h-6 rounded-full flex-shrink-0' />
@@ -69,7 +69,7 @@ export default function DashboardLoading() {
 
             {/* Side panel (status carousel) */}
             <div className='flex flex-col gap-4'>
-               <div className='bg-dark-card border border-dark-border rounded-xl flex flex-col h-80'>
+               <div className='bg-dark-card border border-dark-border rounded-xl shadow-card flex flex-col h-80'>
                   <div className='flex-shrink-0 flex gap-2 px-5 py-3.5 border-b border-dark-border'>
                      <Skeleton className='h-8 w-28 rounded-md' />
                      <Skeleton className='h-8 w-20 rounded-md' />
@@ -99,7 +99,7 @@ export default function DashboardLoading() {
          <div className='border-t border-dark-border mb-6' />
 
          {/* ── Filters ── */}
-         <div className='bg-dark-card border border-dark-border rounded-xl p-4 mb-4 flex flex-wrap gap-3'>
+         <div className='bg-dark-card border border-dark-border rounded-xl shadow-card p-4 mb-4 flex flex-wrap gap-3'>
             <Skeleton className='h-[34px] flex-1 min-w-[160px] rounded-lg' />
             <Skeleton className='h-[34px] w-28 rounded-lg' />
             <Skeleton className='h-[34px] w-32 rounded-lg' />

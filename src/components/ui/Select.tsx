@@ -40,7 +40,7 @@ export default function Select<T extends string>({
       >
          <RadixSelect.Trigger
             aria-label={ariaLabel}
-            className={`inline-flex items-center justify-between gap-2 bg-dark-card text-content-primary border border-dark-border rounded-lg pl-3 pr-2.5 cursor-pointer transition-colors hover:border-dark-border2 focus:outline-none focus-visible:border-accent-blue focus-visible:ring-2 focus-visible:ring-accent-blue/20 data-[state=open]:border-accent-blue disabled:cursor-not-allowed disabled:opacity-50 ${triggerSize[size]} ${className}`}
+            className={`inline-flex items-center justify-between gap-2 bg-dark-input text-content-primary border border-dark-border rounded-lg pl-3 pr-2.5 cursor-pointer transition-colors hover:border-dark-border2 focus:outline-none focus-visible:border-focus focus-visible:ring-1 focus-visible:ring-focus data-[state=open]:border-focus disabled:cursor-not-allowed disabled:opacity-50 ${triggerSize[size]} ${className}`}
          >
             <RadixSelect.Value />
             <RadixSelect.Icon className='text-content-secondary'>

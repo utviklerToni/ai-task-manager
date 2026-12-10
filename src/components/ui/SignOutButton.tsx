@@ -23,7 +23,7 @@ export default function SignOutButton() {
 
          {showConfirm && (
             <div className='fixed inset-0 bg-black/60 backdrop-blur-sm flex items-center justify-center z-50 p-4'>
-               <div className='bg-dark-card border border-dark-border rounded-xl p-6 w-full max-w-sm'>
+               <div className='bg-dark-card border border-dark-border rounded-xl shadow-card p-6 w-full max-w-sm'>
                   <h3 className='text-content-primary font-semibold text-base mb-2'>
                      Sign out?
                   </h3>
@@ -41,7 +41,7 @@ export default function SignOutButton() {
                      <button
                         onClick={handleSignOut}
                         disabled={loading}
-                        className='flex-1 bg-accent-red hover:bg-red-700 disabled:opacity-50 text-white font-medium py-2 rounded-lg text-sm transition-colors'
+                        className='flex-1 bg-danger hover:bg-danger-hover disabled:opacity-50 text-white font-medium py-2 rounded-lg text-sm transition-colors'
                      >
                         {loading ? 'Signing out...' : 'Sign out'}
                      </button>

@@ -12,7 +12,7 @@ interface AiAssistantProps {
 }
 
 const inputClass =
-   'w-full bg-dark-hover text-content-primary border border-dark-border rounded-lg px-3 py-2 text-sm placeholder:text-content-muted focus:outline-none focus:ring-2 focus:ring-accent-purple focus:border-transparent transition-colors';
+   'w-full bg-dark-input text-content-primary border border-dark-border hover:border-dark-border2 rounded-lg px-3 py-2 text-sm placeholder:text-content-muted focus:outline-none focus:ring-2 focus:ring-focus focus:border-transparent transition-colors';
 
 export default function AiAssistant({ onTasksCreated }: AiAssistantProps) {
    const [activeTab, setActiveTab] = useState<'natural' | 'breakdown'>(
@@ -187,7 +187,7 @@ export default function AiAssistant({ onTasksCreated }: AiAssistantProps) {
    };
 
    return (
-      <div className='bg-dark-card border border-dark-border rounded-xl p-5'>
+      <div className='bg-dark-card border border-dark-border rounded-xl shadow-card p-5'>
          {/* Header */}
          <div className='flex items-center gap-2 mb-4'>
             <Sparkles className='w-4 h-4 text-accent-purple' />
@@ -209,7 +209,7 @@ export default function AiAssistant({ onTasksCreated }: AiAssistantProps) {
                   }
                   className={`flex items-center gap-1.5 text-xs px-3 py-1.5 rounded-lg font-medium transition-colors ${
                      activeTab === tab.id
-                        ? 'bg-accent-purple text-white'
+                        ? 'bg-ai text-white'
                         : 'bg-dark-hover text-content-secondary hover:text-content-primary'
                   }`}
                >
@@ -239,7 +239,7 @@ export default function AiAssistant({ onTasksCreated }: AiAssistantProps) {
                <button
                   onClick={handleNaturalLanguage}
                   disabled={nlPhase !== 'idle' || !input.trim()}
-                  className='w-full bg-accent-purple hover:bg-purple-700 disabled:opacity-40 disabled:cursor-not-allowed text-white font-medium py-2 rounded-lg text-sm transition-colors'
+                  className='w-full bg-ai hover:bg-ai-hover disabled:opacity-40 disabled:cursor-not-allowed text-white font-medium py-2 rounded-lg text-sm transition-colors'
                >
                   ✦ Generate tasks
                </button>
@@ -268,7 +268,7 @@ export default function AiAssistant({ onTasksCreated }: AiAssistantProps) {
                      className={`text-xs ${
                         nlMessage.startsWith('Created')
                            ? 'text-accent-green'
-                           : 'text-accent-anthropic'
+                           : 'text-accent-red'
                      }`}
                   >
                      {nlMessage}
@@ -296,7 +296,7 @@ export default function AiAssistant({ onTasksCreated }: AiAssistantProps) {
                <button
                   onClick={handleBreakdown}
                   disabled={breakdownLoading || !breakdownTitle.trim()}
-                  className='w-full bg-accent-purple hover:bg-purple-700 disabled:opacity-40 disabled:cursor-not-allowed text-white font-medium py-2 rounded-lg text-sm transition-colors'
+                  className='w-full bg-ai hover:bg-ai-hover disabled:opacity-40 disabled:cursor-not-allowed text-white font-medium py-2 rounded-lg text-sm transition-colors'
                >
                   ✦ Break down task
                </button>
@@ -311,7 +311,7 @@ export default function AiAssistant({ onTasksCreated }: AiAssistantProps) {
                )}
 
                {breakdownError && (
-                  <p role='alert' className='text-xs text-accent-anthropic'>
+                  <p role='alert' className='text-xs text-accent-red'>
                      {breakdownError}
                   </p>
                )}
@@ -360,7 +360,7 @@ export default function AiAssistant({ onTasksCreated }: AiAssistantProps) {
                      <button
                         onClick={handleCreateFromBreakdown}
                         disabled={createLoading}
-                        className='w-full bg-accent-green hover:bg-green-600 disabled:opacity-40 text-dark-page font-medium py-2 rounded-lg text-sm transition-colors'
+                        className='w-full bg-success hover:bg-success-hover disabled:opacity-40 text-dark-page font-medium py-2 rounded-lg text-sm transition-colors'
                      >
                         {createLoading
                            ? 'Creating...'
