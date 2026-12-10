@@ -38,15 +38,21 @@ module.exports = {
                red: radix('red-11'),
                cyan: radix('cyan-11'),
             },
-            // Solid fills (step 9, hover step 10). White on indigo-9 is 5.2:1.
-            primary: { DEFAULT: radix('indigo-9'), hover: radix('indigo-10') },
+            // White on indigo-9 is 5.2:1. Hover goes darker (indigo-9 + 15%
+            // black = #3554bc, white 6.7:1): indigo-10 is lighter and fell to
+            // 4.3:1.
+            primary: {
+               DEFAULT: radix('indigo-9'),
+               hover: `color-mix(in srgb, color-mix(in srgb, var(--indigo-9) 85%, black) calc(<alpha-value> * 100%), transparent)`,
+            },
             ai: {
                DEFAULT: radix('purple-9'),
                hover: radix('purple-10'),
                subtle: radix('purple-3'),
             },
             success: { DEFAULT: radix('green-9'), hover: radix('green-10') },
-            focus: radix('indigo-8'),
+            // Focus ring: indigo-9 is >=3:1 on slate-1/2/3 (indigo-8 was 2.6-2.9).
+            focus: radix('indigo-9'),
          },
          boxShadow: {
             // 1px top inner highlight on cards.

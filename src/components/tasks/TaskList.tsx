@@ -32,7 +32,10 @@ const STATUS_LABEL: Record<TaskStatus, string> = {
 // First render: stagger the first few items, render the rest immediately.
 const INTRO_STAGGER_S = 0.04;
 const INTRO_MAX_ITEMS = 8;
-const UNDO_DELETE_MS = 5000;
+// Toasts with Undo stay 6s; Retry errors stay until dismissed.
+const UNDO_TOAST_MS = 6000;
+// One Retry toast per task: a repeat failure updates it, a success clears it.
+const statusErrorToastId = (taskId: string) => `status-error-${taskId}`;
 
 const introProps = (introDone: boolean, index: number, delay = 0) => ({
    initial:
@@ -245,13 +248,13 @@ export default function TaskList({ initialTasks, userName }: TaskListProps) {
       if (index === -1 || pendingDeletes.current.has(task.id)) return;
       setTasks((prev) => prev.filter((t) => t.id !== task.id));
       const toastId = toast('Task deleted', {
-         duration: UNDO_DELETE_MS,
+         duration: UNDO_TOAST_MS,
          action: { label: 'Undo', onClick: () => undoDelete(task.id) },
          onAutoClose: () => commitDelete(task.id),
          onDismiss: () => commitDelete(task.id),
       });
       pendingDeletes.current.set(task.id, { task, index, toastId });
-      announce(`Deleted “${task.title}”. Undo is available for 5 seconds.`);
+      announce(`Deleted “${task.title}”. Undo is available for 6 seconds.`);
    };
 
    const setStatusPending = (id: string, pending: boolean) => {
@@ -288,11 +291,14 @@ export default function TaskList({ initialTasks, userName }: TaskListProps) {
          if (json.task) {
             setTasks((prev) => prev.map((t) => (t.id === id ? json.task : t)));
          }
+         // An earlier failure's Retry toast is stale now.
+         toast.dismiss(statusErrorToastId(id));
          if (isUndo) {
             toast(`Moved back to ${label}`);
             announce(`Moved “${task.title}” back to ${label}.`);
          } else {
             toast.success(`Moved to ${label}`, {
+               duration: UNDO_TOAST_MS,
                action: {
                   label: 'Undo',
                   onClick: () =>
@@ -309,6 +315,9 @@ export default function TaskList({ initialTasks, userName }: TaskListProps) {
          );
          setShakeSignals((s) => ({ ...s, [id]: (s[id] ?? 0) + 1 }));
          toast.error("Couldn't update task", {
+            id: statusErrorToastId(id),
+            duration: Infinity,
+            closeButton: true,
             action: {
                label: 'Retry',
                onClick: () => handleStatusChange(id, status, { isUndo }),

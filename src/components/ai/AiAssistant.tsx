@@ -137,6 +137,12 @@ export default function AiAssistant({ onTasksCreated }: AiAssistantProps) {
       }
    };
 
+   // Drop the unsaved tasks so Generate can start a fresh request.
+   const handleDiscardUnsaved = () => {
+      setUnsavedTasks([]);
+      setNlError('');
+   };
+
    const handleRetrySave = async () => {
       if (unsavedTasks.length === 0 || nlPhase !== 'idle') return;
       setNlPhase('saving');
@@ -257,7 +263,13 @@ export default function AiAssistant({ onTasksCreated }: AiAssistantProps) {
 
                <button
                   onClick={handleNaturalLanguage}
-                  disabled={nlPhase !== 'idle' || !input.trim()}
+                  // Blocked while tasks await Retry/Discard, so a new
+                  // generation can't silently replace them.
+                  disabled={
+                     nlPhase !== 'idle' ||
+                     !input.trim() ||
+                     unsavedTasks.length > 0
+                  }
                   className='w-full bg-ai hover:bg-ai-hover disabled:opacity-40 disabled:cursor-not-allowed text-white font-medium py-2 rounded-lg text-sm transition-colors'
                >
                   ✦ Generate tasks
@@ -301,14 +313,24 @@ export default function AiAssistant({ onTasksCreated }: AiAssistantProps) {
                   >
                      <p>{nlError}</p>
                      {unsavedTasks.length > 0 && (
-                        <button
-                           type='button'
-                           onClick={handleRetrySave}
-                           disabled={nlPhase !== 'idle'}
-                           className='flex-shrink-0 font-medium text-content-primary border border-dark-border hover:border-dark-border2 rounded-lg px-2.5 py-1 transition-colors disabled:opacity-40'
-                        >
-                           Retry
-                        </button>
+                        <div className='flex flex-shrink-0 gap-2'>
+                           <button
+                              type='button'
+                              onClick={handleDiscardUnsaved}
+                              disabled={nlPhase !== 'idle'}
+                              className='font-medium text-content-secondary hover:text-content-primary border border-dark-border hover:border-dark-border2 rounded-lg px-2.5 py-1 transition-colors disabled:opacity-40'
+                           >
+                              Discard
+                           </button>
+                           <button
+                              type='button'
+                              onClick={handleRetrySave}
+                              disabled={nlPhase !== 'idle'}
+                              className='font-medium text-content-primary border border-dark-border hover:border-dark-border2 rounded-lg px-2.5 py-1 transition-colors disabled:opacity-40'
+                           >
+                              Retry
+                           </button>
+                        </div>
                      )}
                   </div>
                )}

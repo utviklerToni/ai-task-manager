@@ -127,6 +127,13 @@ input:autofill {
    }
 }
 
+/* Sonner's default focus ring is translucent black, invisible on dark toasts. */
+[data-sonner-toast]:focus-visible,
+[data-sonner-toast] [data-button]:focus-visible,
+[data-sonner-toast] [data-close-button]:focus-visible {
+   box-shadow: 0 0 0 2px var(--indigo-9) !important;
+}
+
 /* ── Loading states ───────────────────────────────────────────── */
 
 /* Skeleton block: a neutral bar with a light sweep moving across it. */
