@@ -5,6 +5,7 @@ import { Loader2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { Task, TaskPriority, TaskStatus } from '@/types';
 import { isAbortError } from '@/lib/abort';
+import { friendlyAiError, requestAi } from '@/lib/ai-client';
 import AiUsageWarning from '@/components/ai/AiUsageWarning';
 import AiThinking from '@/components/ai/AiThinking';
 import Select from '@/components/ui/Select';
@@ -87,17 +88,12 @@ export default function TaskForm({ task, onSubmit, onCancel }: TaskFormProps) {
       setAiSuggestion(null);
 
       try {
-         const res = await fetch('/api/ai', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ action: 'priority', title, description }),
-            signal: controller.signal,
-         });
-         const data = await res.json();
+         const data = await requestAi<{
+            priority?: TaskPriority;
+            estimated_minutes?: number;
+            message?: string;
+         }>({ action: 'priority', title, description }, controller.signal);
          if (controller.signal.aborted) return;
-         if (!res.ok) {
-            throw new Error(data.error || 'AI suggestion failed. Try again.');
-         }
          if (data.priority) setPriority(data.priority);
          if (data.estimated_minutes)
             setEstimatedMinutes(data.estimated_minutes.toString());
@@ -105,9 +101,7 @@ export default function TaskForm({ task, onSubmit, onCancel }: TaskFormProps) {
       } catch (error) {
          // A cancelled request is not an error: no message, no toast.
          if (!isAbortError(error)) {
-            const message = error instanceof Error
-               ? error.message
-               : 'AI suggestion failed. Try again.';
+            const message = friendlyAiError(error);
             setAiError(message);
             toast.error(message);
          }

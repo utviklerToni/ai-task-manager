@@ -21,7 +21,7 @@ export default async function DashboardLayout({
             <nav className='bg-dark-card border-b border-dark-border px-4 py-3'>
                <div className='max-w-6xl mx-auto flex items-center justify-between'>
                   <Link href='/dashboard' className='flex items-center gap-2.5'>
-                     <CheckSquare className='w-5 h-5 text-accent-blue' />
+                     <CheckSquare className='w-5 h-5 text-accent-indigo' />
                      <span className='font-semibold text-content-primary text-sm'>
                         AI Task Manager
                      </span>

@@ -13,7 +13,7 @@ export default async function HomePage() {
 
             {/* Logo mark */}
             <div className='inline-flex items-center justify-center w-14 h-14 rounded-2xl bg-dark-card border border-dark-border mb-6'>
-               <CheckSquare className='w-7 h-7 text-accent-blue' />
+               <CheckSquare className='w-7 h-7 text-accent-indigo' />
             </div>
 
             <h1 className='text-4xl font-bold text-content-primary mb-4 leading-tight'>
@@ -63,7 +63,7 @@ export default async function HomePage() {
                      className='bg-dark-card rounded-xl p-5 border border-dark-border hover:border-dark-border2 transition-colors'
                   >
                      <div className='w-8 h-8 rounded-lg bg-dark-hover flex items-center justify-center mb-3'>
-                        <feature.icon className='w-4 h-4 text-accent-blue' />
+                        <feature.icon className='w-4 h-4 text-accent-indigo' />
                      </div>
                      <h3 className='font-semibold text-content-primary mb-1 text-sm'>
                         {feature.title}

@@ -4,13 +4,27 @@ import { Task } from '@/types';
 import { CSSProperties, useEffect, useRef, useState } from 'react';
 import { Sparkles, Wrench } from 'lucide-react';
 import { isAbortError } from '@/lib/abort';
+import { friendlyAiError, requestAi } from '@/lib/ai-client';
 import { saveFetch } from '@/lib/save-status';
 import AiUsageWarning from './AiUsageWarning';
 import AiThinking from './AiThinking';
 
 interface AiAssistantProps {
-   onTasksCreated: (tasks: Task[]) => void;
+   /** `done` is false when some tasks still failed to save (panel stays open). */
+   onTasksCreated: (tasks: Task[], done: boolean) => void;
 }
+
+// A task as Claude returned it, before it is saved.
+type AiTaskDraft = Partial<Task>;
+
+interface BreakdownResult {
+   subtasks: Array<{ id: string; title: string; completed: boolean }>;
+   estimated_minutes?: number;
+   message?: string;
+}
+
+const SAVE_TASKS_ERROR = "Couldn't save the tasks. Try again.";
+const SAVE_TASK_ERROR = "Couldn't save the task. Try again.";
 
 const inputClass =
    'w-full bg-dark-input text-content-primary border border-dark-border hover:border-dark-border2 rounded-lg px-3 py-2 text-sm placeholder:text-content-muted focus:outline-none focus:ring-2 focus:ring-focus focus:border-transparent transition-colors';
@@ -27,6 +41,9 @@ export default function AiAssistant({ onTasksCreated }: AiAssistantProps) {
    );
    const [nlStartedAt, setNlStartedAt] = useState(0);
    const [nlMessage, setNlMessage] = useState('');
+   const [nlError, setNlError] = useState('');
+   // Tasks Claude returned that failed to save; Retry re-saves just these.
+   const [unsavedTasks, setUnsavedTasks] = useState<AiTaskDraft[]>([]);
    const nlAbort = useRef<AbortController | null>(null);
 
    const [breakdownTitle, setBreakdownTitle] = useState('');
@@ -34,12 +51,10 @@ export default function AiAssistant({ onTasksCreated }: AiAssistantProps) {
    const [breakdownStartedAt, setBreakdownStartedAt] = useState(0);
    const breakdownAbort = useRef<AbortController | null>(null);
    const [breakdownError, setBreakdownError] = useState('');
-   const [breakdownResult, setBreakdownResult] = useState<{
-      subtasks: Array<{ id: string; title: string; completed: boolean }>;
-      estimated_minutes?: number;
-      message?: string;
-   } | null>(null);
+   const [breakdownResult, setBreakdownResult] =
+      useState<BreakdownResult | null>(null);
    const [createLoading, setCreateLoading] = useState(false);
+   const [createError, setCreateError] = useState('');
 
    // Closing the panel cancels any in-flight Claude request.
    useEffect(
@@ -50,6 +65,40 @@ export default function AiAssistant({ onTasksCreated }: AiAssistantProps) {
       [],
    );
 
+   // Saves tasks Claude already returned. Used for the first save and Retry,
+   // so retrying never makes another AI call.
+   const saveAiTasks = async (drafts: AiTaskDraft[]) => {
+      setNlError('');
+      const created: Task[] = [];
+      const failed: AiTaskDraft[] = [];
+      for (const draft of drafts) {
+         try {
+            const res = await saveFetch('/api/tasks', {
+               method: 'POST',
+               headers: { 'Content-Type': 'application/json' },
+               body: JSON.stringify({ ...draft, ai_generated: true }),
+            });
+            const json = res.ok ? await res.json() : null;
+            if (json?.task) created.push(json.task);
+            else failed.push(draft);
+         } catch {
+            failed.push(draft);
+         }
+      }
+
+      setUnsavedTasks(failed);
+      if (failed.length > 0) {
+         setNlError(SAVE_TASKS_ERROR);
+      } else {
+         setInput('');
+         setNlMessage(
+            `Created ${created.length} task${created.length > 1 ? 's' : ''}`,
+         );
+      }
+      // Show what did save right away; close the panel only when all did.
+      if (created.length > 0) onTasksCreated(created, failed.length === 0);
+   };
+
    const handleNaturalLanguage = async () => {
       if (!input.trim()) return;
       const controller = new AbortController();
@@ -57,21 +106,16 @@ export default function AiAssistant({ onTasksCreated }: AiAssistantProps) {
       setNlStartedAt(performance.now());
       setNlPhase('thinking');
       setNlMessage('');
+      setNlError('');
+      setUnsavedTasks([]);
 
       try {
-         const aiRes = await fetch('/api/ai', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ action: 'natural-language', input }),
-            signal: controller.signal,
-         });
-         const aiData = await aiRes.json();
+         const aiData = await requestAi<{ tasks?: AiTaskDraft[] }>(
+            { action: 'natural-language', input },
+            controller.signal,
+         );
          // Cancel clicked after the body arrived: drop the result.
          if (controller.signal.aborted) return;
-
-         if (!aiRes.ok) {
-            throw new Error(aiData.error || 'AI request failed. Please try again.');
-         }
 
          if (!aiData.tasks?.length) {
             setNlMessage('No tasks generated. Try being more specific.');
@@ -81,39 +125,25 @@ export default function AiAssistant({ onTasksCreated }: AiAssistantProps) {
          // Claude has answered; saving is not cancellable so we never leave
          // half the tasks created.
          setNlPhase('saving');
-
-         const createdTasks: Task[] = [];
-         for (const taskData of aiData.tasks) {
-            const res = await saveFetch('/api/tasks', {
-               method: 'POST',
-               headers: { 'Content-Type': 'application/json' },
-               body: JSON.stringify({ ...taskData, ai_generated: true }),
-            });
-            const json = await res.json();
-            if (json.task) createdTasks.push(json.task);
-         }
-
-         if (createdTasks.length > 0) {
-            onTasksCreated(createdTasks);
-            setInput('');
-            setNlMessage(
-               `Created ${createdTasks.length} task${createdTasks.length > 1 ? 's' : ''}`,
-            );
-         }
+         await saveAiTasks(aiData.tasks);
       } catch (error) {
          // A cancelled request is not an error: no message, no toast.
-         if (!isAbortError(error)) {
-            setNlMessage(
-               error instanceof Error
-                  ? error.message
-                  : 'Something went wrong. Please try again.',
-            );
-         }
+         if (!isAbortError(error)) setNlError(friendlyAiError(error));
       } finally {
          if (nlAbort.current === controller) {
             nlAbort.current = null;
             setNlPhase('idle');
          }
+      }
+   };
+
+   const handleRetrySave = async () => {
+      if (unsavedTasks.length === 0 || nlPhase !== 'idle') return;
+      setNlPhase('saving');
+      try {
+         await saveAiTasks(unsavedTasks);
+      } finally {
+         setNlPhase('idle');
       }
    };
 
@@ -126,31 +156,18 @@ export default function AiAssistant({ onTasksCreated }: AiAssistantProps) {
       setBreakdownResult(null);
       setBreakdownError('');
 
+      setCreateError('');
+
       try {
-         const res = await fetch('/api/ai', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-               action: 'breakdown',
-               title: breakdownTitle,
-            }),
-            signal: controller.signal,
-         });
-         const data = await res.json();
+         const data = await requestAi<BreakdownResult>(
+            { action: 'breakdown', title: breakdownTitle },
+            controller.signal,
+         );
          if (controller.signal.aborted) return;
-         if (!res.ok) {
-            throw new Error(data.error || 'AI request failed. Please try again.');
-         }
          setBreakdownResult(data);
       } catch (error) {
          setBreakdownResult(null);
-         if (!isAbortError(error)) {
-            setBreakdownError(
-               error instanceof Error
-                  ? error.message
-                  : 'Something went wrong. Please try again.',
-            );
-         }
+         if (!isAbortError(error)) setBreakdownError(friendlyAiError(error));
       } finally {
          if (breakdownAbort.current === controller) {
             breakdownAbort.current = null;
@@ -162,7 +179,9 @@ export default function AiAssistant({ onTasksCreated }: AiAssistantProps) {
    const handleCreateFromBreakdown = async () => {
       if (!breakdownResult) return;
       setCreateLoading(true);
+      setCreateError('');
 
+      // Re-saves the breakdown Claude already returned; no new AI call.
       try {
          const res = await saveFetch('/api/tasks', {
             method: 'POST',
@@ -174,14 +193,13 @@ export default function AiAssistant({ onTasksCreated }: AiAssistantProps) {
                ai_generated: true,
             }),
          });
-         const json = await res.json();
-         if (json.task) {
-            onTasksCreated([json.task]);
-            setBreakdownTitle('');
-            setBreakdownResult(null);
-         }
+         const json = res.ok ? await res.json() : null;
+         if (!json?.task) throw new Error();
+         onTasksCreated([json.task], true);
+         setBreakdownTitle('');
+         setBreakdownResult(null);
       } catch {
-         console.error('Failed to create task from breakdown');
+         setCreateError(SAVE_TASK_ERROR);
       }
 
       setCreateLoading(false);
@@ -269,11 +287,30 @@ export default function AiAssistant({ onTasksCreated }: AiAssistantProps) {
                      className={`text-xs ${
                         nlMessage.startsWith('Created')
                            ? 'text-accent-green'
-                           : 'text-accent-red'
+                           : 'text-content-muted'
                      }`}
                   >
                      {nlMessage}
                   </p>
+               )}
+
+               {nlError && (
+                  <div
+                     role='alert'
+                     className='flex items-center justify-between gap-3 text-xs text-accent-red'
+                  >
+                     <p>{nlError}</p>
+                     {unsavedTasks.length > 0 && (
+                        <button
+                           type='button'
+                           onClick={handleRetrySave}
+                           disabled={nlPhase !== 'idle'}
+                           className='flex-shrink-0 font-medium text-content-primary border border-dark-border hover:border-dark-border2 rounded-lg px-2.5 py-1 transition-colors disabled:opacity-40'
+                        >
+                           Retry
+                        </button>
+                     )}
+                  </div>
                )}
             </div>
          )}
@@ -365,8 +402,16 @@ export default function AiAssistant({ onTasksCreated }: AiAssistantProps) {
                      >
                         {createLoading
                            ? 'Creating...'
-                           : 'Create task with subtasks'}
+                           : createError
+                             ? 'Retry'
+                             : 'Create task with subtasks'}
                      </button>
+
+                     {createError && (
+                        <p role='alert' className='text-xs text-accent-red'>
+                           {createError}
+                        </p>
+                     )}
                   </div>
                )}
             </div>

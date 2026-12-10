@@ -2,7 +2,7 @@ import type { Metadata } from 'next';
 import { Inter } from 'next/font/google';
 // Radix dark scales: each file defines --<name>-1..12 under .dark.
 import '@radix-ui/colors/slate-dark.css';
-import '@radix-ui/colors/blue-dark.css';
+import '@radix-ui/colors/indigo-dark.css';
 import '@radix-ui/colors/red-dark.css';
 import '@radix-ui/colors/amber-dark.css';
 import '@radix-ui/colors/green-dark.css';

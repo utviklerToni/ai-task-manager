@@ -41,7 +41,7 @@ export default function SignOutButton() {
                      <button
                         onClick={handleSignOut}
                         disabled={loading}
-                        className='flex-1 bg-danger hover:bg-danger-hover disabled:opacity-50 text-white font-medium py-2 rounded-lg text-sm transition-colors'
+                        className='flex-1 btn-danger disabled:opacity-50 font-medium py-2 rounded-lg text-sm transition-colors'
                      >
                         {loading ? 'Signing out...' : 'Sign out'}
                      </button>

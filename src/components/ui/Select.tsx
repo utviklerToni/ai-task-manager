@@ -64,7 +64,7 @@ export default function Select<T extends string>({
                            value={option.value}
                            className={`relative flex items-center rounded-md pl-7 pr-3 py-1.5 text-content-secondary cursor-pointer select-none outline-none data-[highlighted]:bg-dark-hover data-[highlighted]:text-content-primary data-[state=checked]:text-content-primary data-[disabled]:opacity-50 data-[disabled]:pointer-events-none ${size === 'xs' ? 'text-xs' : 'text-sm'}`}
                         >
-                           <RadixSelect.ItemIndicator className='absolute left-2 inline-flex items-center text-accent-blue'>
+                           <RadixSelect.ItemIndicator className='absolute left-2 inline-flex items-center text-accent-indigo'>
                               <Check size={14} aria-hidden />
                            </RadixSelect.ItemIndicator>
                            <RadixSelect.ItemText>{option.label}</RadixSelect.ItemText>

@@ -27,7 +27,7 @@ const priorityStyles = {
 
 const statusStyles = {
    todo: 'pill tone-slate',
-   'in-progress': 'pill tone-blue',
+   'in-progress': 'pill tone-indigo',
    done: 'pill tone-green',
 };
 
@@ -201,7 +201,7 @@ export default function TaskCard({
                   <div className='flex items-center gap-1'>
                      <button
                         onClick={onEdit}
-                        className='text-xs text-content-secondary hover:text-accent-blue px-2 py-1 rounded hover:bg-dark-hover transition-colors'
+                        className='text-xs text-content-secondary hover:text-accent-indigo px-2 py-1 rounded hover:bg-dark-hover transition-colors'
                      >
                         Edit
                      </button>
@@ -236,7 +236,7 @@ export default function TaskCard({
                                     type='checkbox'
                                     checked={subtask.completed}
                                     onChange={() => toggleSubtask(subtask.id)}
-                                    className='rounded accent-[var(--blue-9)]'
+                                    className='rounded accent-[var(--indigo-9)]'
                                  />
                                  <span
                                     className={`text-xs ${subtask.completed ? 'line-through text-content-muted' : 'text-content-secondary'}`}

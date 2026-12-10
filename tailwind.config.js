@@ -31,23 +31,22 @@ module.exports = {
             },
             // Step 11: readable as text/icons on slate-1..3 (AA).
             accent: {
-               blue: radix('blue-11'),
+               indigo: radix('indigo-11'),
                purple: radix('purple-11'),
                green: radix('green-11'),
                amber: radix('amber-11'),
                red: radix('red-11'),
                cyan: radix('cyan-11'),
             },
-            // Solid fills (step 9, hover step 10).
-            primary: { DEFAULT: radix('blue-9'), hover: radix('blue-10') },
-            danger: { DEFAULT: radix('red-9'), hover: radix('red-10') },
+            // Solid fills (step 9, hover step 10). White on indigo-9 is 5.2:1.
+            primary: { DEFAULT: radix('indigo-9'), hover: radix('indigo-10') },
             ai: {
                DEFAULT: radix('purple-9'),
                hover: radix('purple-10'),
                subtle: radix('purple-3'),
             },
             success: { DEFAULT: radix('green-9'), hover: radix('green-10') },
-            focus: radix('blue-8'),
+            focus: radix('indigo-8'),
          },
          boxShadow: {
             // 1px top inner highlight on cards.

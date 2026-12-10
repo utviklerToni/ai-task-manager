@@ -19,7 +19,7 @@ const STATUS_TABS: {
    dot: string;
 }[] = [
    { key: 'in-progress', label: 'In Progress', dot: 'bg-accent-amber' },
-   { key: 'todo', label: 'To Do', dot: 'bg-accent-blue' },
+   { key: 'todo', label: 'To Do', dot: 'bg-accent-indigo' },
    { key: 'done', label: 'Done', dot: 'bg-accent-green' },
 ];
 
@@ -320,10 +320,15 @@ export default function TaskList({ initialTasks, userName }: TaskListProps) {
       }
    };
 
-   const handleAiTasksCreated = (newTasks: Task[]) => {
+   // `done` is false when some AI tasks failed to save: keep the panel open
+   // so its Retry button stays reachable.
+   const handleAiTasksCreated = (newTasks: Task[], done: boolean) => {
       setEnterOrder(new Map(newTasks.map((t, i) => [t.id, i])));
       setTasks((prev) => [...newTasks, ...prev]);
-      setShowAi(false);
+      if (done) setShowAi(false);
+      announce(
+         `Created ${newTasks.length} task${newTasks.length > 1 ? 's' : ''} with AI.`,
+      );
    };
 
    return (
@@ -394,7 +399,7 @@ export default function TaskList({ initialTasks, userName }: TaskListProps) {
                      <p className='text-xs text-content-muted mt-0.5'>Done</p>
                   </div>
                   <div>
-                     <p className='text-2xl font-bold text-accent-blue'>
+                     <p className='text-2xl font-bold text-accent-indigo'>
                         <AnimatedNumber value={stats.todo} />
                      </p>
                      <p className='text-xs text-content-muted mt-0.5'>To Do</p>

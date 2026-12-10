@@ -41,7 +41,7 @@ export default function LoginPage() {
             {/* Logo */}
             <div className='flex flex-col items-center mb-8'>
                <div className='w-11 h-11 rounded-xl bg-dark-hover border border-dark-border flex items-center justify-center mb-4'>
-                  <CheckSquare className='w-5 h-5 text-accent-blue' />
+                  <CheckSquare className='w-5 h-5 text-accent-indigo' />
                </div>
                <h1 className='text-xl font-semibold text-content-primary'>
                   Welcome back
@@ -111,7 +111,7 @@ export default function LoginPage() {
                Don&apos;t have an account?{' '}
                <Link
                   href='/auth/register'
-                  className='text-accent-blue hover:underline font-medium'
+                  className='text-accent-indigo hover:underline font-medium'
                >
                   Create one
                </Link>
