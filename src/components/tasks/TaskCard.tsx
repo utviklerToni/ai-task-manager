@@ -6,6 +6,7 @@ import { useEffect, useState } from 'react';
 import { AnimatePresence, m, useAnimationControls } from 'motion/react';
 import { toast } from 'sonner';
 import Select from '@/components/ui/Select';
+import { saveFetch } from '@/lib/save-status';
 
 interface TaskCardProps {
    task: Task;
@@ -57,7 +58,7 @@ export default function TaskCard({
       setSubTasks(updated);
 
       try {
-         const res = await fetch(`/api/tasks/${task.id}`, {
+         const res = await saveFetch(`/api/tasks/${task.id}`, {
             method: 'PATCH',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ subtasks: updated }),

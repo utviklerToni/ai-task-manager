@@ -4,6 +4,7 @@ import { Task } from '@/types';
 import { CSSProperties, useEffect, useRef, useState } from 'react';
 import { Sparkles, Wrench } from 'lucide-react';
 import { isAbortError } from '@/lib/abort';
+import { saveFetch } from '@/lib/save-status';
 import AiUsageWarning from './AiUsageWarning';
 import AiThinking from './AiThinking';
 
@@ -83,7 +84,7 @@ export default function AiAssistant({ onTasksCreated }: AiAssistantProps) {
 
          const createdTasks: Task[] = [];
          for (const taskData of aiData.tasks) {
-            const res = await fetch('/api/tasks', {
+            const res = await saveFetch('/api/tasks', {
                method: 'POST',
                headers: { 'Content-Type': 'application/json' },
                body: JSON.stringify({ ...taskData, ai_generated: true }),
@@ -163,7 +164,7 @@ export default function AiAssistant({ onTasksCreated }: AiAssistantProps) {
       setCreateLoading(true);
 
       try {
-         const res = await fetch('/api/tasks', {
+         const res = await saveFetch('/api/tasks', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({

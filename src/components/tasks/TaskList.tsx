@@ -5,6 +5,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Bot, X } from 'lucide-react';
 import { AnimatePresence, m } from 'motion/react';
 import { toast } from 'sonner';
+import { saveFetch } from '@/lib/save-status';
 import AnimatedNumber from '../ui/AnimatedNumber';
 import TaskForm from './TaskForm';
 import TaskCard from './TaskCard';
@@ -171,7 +172,7 @@ export default function TaskList({ initialTasks, userName }: TaskListProps) {
    );
 
    const handleCreate = async (data: Partial<Task>) => {
-      const res = await fetch('/api/tasks', {
+      const res = await saveFetch('/api/tasks', {
          method: 'POST',
          headers: { 'Content-Type': 'application/json' },
          body: JSON.stringify(data),
@@ -190,7 +191,7 @@ export default function TaskList({ initialTasks, userName }: TaskListProps) {
    };
 
    const handleUpdate = async (id: string, data: Partial<Task>) => {
-      const res = await fetch(`/api/tasks/${id}`, {
+      const res = await saveFetch(`/api/tasks/${id}`, {
          method: 'PATCH',
          headers: { 'Content-Type': 'application/json' },
          body: JSON.stringify(data),
@@ -221,7 +222,7 @@ export default function TaskList({ initialTasks, userName }: TaskListProps) {
       if (!pending) return; // undone, or already flushed
       pendingDeletes.current.delete(id);
       try {
-         const res = await fetch(`/api/tasks/${id}`, { method: 'DELETE' });
+         const res = await saveFetch(`/api/tasks/${id}`, { method: 'DELETE' });
          if (!res.ok) throw new Error();
       } catch {
          restoreTask(pending);
@@ -277,7 +278,7 @@ export default function TaskList({ initialTasks, userName }: TaskListProps) {
       setTasks((prev) => prev.map((t) => (t.id === id ? { ...t, status } : t)));
 
       try {
-         const res = await fetch(`/api/tasks/${id}`, {
+         const res = await saveFetch(`/api/tasks/${id}`, {
             method: 'PATCH',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ status }),
