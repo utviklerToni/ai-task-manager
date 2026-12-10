@@ -1,4 +1,5 @@
 import { auth } from '@/lib/auth';
+import { redirect } from 'next/navigation';
 import { supabaseAdmin } from '@/lib/supabase';
 import { Task } from '@/types';
 import TaskList from '@/components/tasks/TaskList';
@@ -16,6 +17,7 @@ async function getTasks(userId: string): Promise<Task[]> {
 
 export default async function DashboardPage() {
    const session = await auth();
+   if (!session?.user) redirect('/auth/login');
    const tasks = await getTasks(session!.user!.id as string);
    const userName = session?.user?.name || session?.user?.email || '';
 
