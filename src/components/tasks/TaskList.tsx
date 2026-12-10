@@ -1,13 +1,14 @@
 'use client';
 
 import { Task, TaskFilters, TaskPriority, TaskStatus } from '@/types';
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { Bot, X } from 'lucide-react';
 import toast from 'react-hot-toast';
 import TaskForm from './TaskForm';
 import TaskCard from './TaskCard';
 import AiAssistant from '../ai/AiAssistant';
 import RandomQuote from '../ui/RandomQuote';
+import Select from '../ui/Select';
 
 const STATUS_TABS: {
    key: TaskStatus;
@@ -38,6 +39,12 @@ export default function TaskList({ initialTasks, userName }: TaskListProps) {
    const [tabIndex, setTabIndex] = useState(0);
    const [deleteId, setDeleteId] = useState<string | null>(null);
    const [deleteLoading, setDeleteLoading] = useState(false);
+   // Tasks with a status PATCH in flight. The ref gives a synchronous guard
+   // against double clicks; the state drives the card's pending UI.
+   const pendingStatusRef = useRef<Set<string>>(new Set());
+   const [pendingStatusIds, setPendingStatusIds] = useState<Set<string>>(
+      new Set(),
+   );
 
    const firstName =
       userName?.split(' ')[0] || userName?.split('@')[0] || 'there';
@@ -137,8 +144,44 @@ export default function TaskList({ initialTasks, userName }: TaskListProps) {
       setDeleteLoading(false);
    };
 
-   const handleStatusChange = (id: string, status: TaskStatus) => {
-      handleUpdate(id, { status });
+   const setStatusPending = (id: string, pending: boolean) => {
+      if (pending) pendingStatusRef.current.add(id);
+      else pendingStatusRef.current.delete(id);
+      setPendingStatusIds(new Set(pendingStatusRef.current));
+   };
+
+   const handleStatusChange = async (id: string, status: TaskStatus) => {
+      // Ignore new changes while this task's previous PATCH is still pending.
+      if (pendingStatusRef.current.has(id)) return;
+      const previousStatus = tasks.find((t) => t.id === id)?.status;
+      if (!previousStatus || previousStatus === status) return;
+
+      setStatusPending(id, true);
+      // Optimistic update: card, stats and status panel all read from `tasks`.
+      setTasks((prev) => prev.map((t) => (t.id === id ? { ...t, status } : t)));
+
+      try {
+         const res = await fetch(`/api/tasks/${id}`, {
+            method: 'PATCH',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ status }),
+         });
+         if (!res.ok) throw new Error('Failed to update task');
+         const json = await res.json();
+         if (json.task) {
+            setTasks((prev) => prev.map((t) => (t.id === id ? json.task : t)));
+         }
+         toast.success('Task updated');
+      } catch {
+         setTasks((prev) =>
+            prev.map((t) =>
+               t.id === id ? { ...t, status: previousStatus } : t,
+            ),
+         );
+         toast.error('Failed to update task');
+      } finally {
+         setStatusPending(id, false);
+      }
    };
 
    const handleAiTasksCreated = (newTasks: Task[]) => {
@@ -327,51 +370,43 @@ export default function TaskList({ initialTasks, userName }: TaskListProps) {
                className='bg-dark-hover text-content-primary border border-dark-border rounded-lg px-3 py-1.5 text-sm flex-1 min-w-[160px] placeholder:text-content-muted focus:outline-none focus:ring-2 focus:ring-accent-blue focus:border-transparent transition-colors'
             />
 
-            <select
-               value={filters.status}
-               onChange={(e) =>
-                  setFilters((f) => ({
-                     ...f,
-                     status: e.target.value as TaskStatus | 'all',
-                  }))
-               }
-               className='text-sm cursor-pointer'
-            >
-               <option value='all'>All status</option>
-               <option value='todo'>To Do</option>
-               <option value='in-progress'>In Progress</option>
-               <option value='done'>Done</option>
-            </select>
+            <Select<TaskStatus | 'all'>
+               aria-label='Filter by status'
+               value={filters.status ?? 'all'}
+               onValueChange={(status) => setFilters((f) => ({ ...f, status }))}
+               options={[
+                  { value: 'all', label: 'All status' },
+                  { value: 'todo', label: 'To Do' },
+                  { value: 'in-progress', label: 'In Progress' },
+                  { value: 'done', label: 'Done' },
+               ]}
+            />
 
-            <select
-               value={filters.priority}
-               onChange={(e) =>
-                  setFilters((f) => ({
-                     ...f,
-                     priority: e.target.value as TaskPriority | 'all',
-                  }))
+            <Select<TaskPriority | 'all'>
+               aria-label='Filter by priority'
+               value={filters.priority ?? 'all'}
+               onValueChange={(priority) =>
+                  setFilters((f) => ({ ...f, priority }))
                }
-               className='text-sm cursor-pointer'
-            >
-               <option value='all'>All priorities</option>
-               <option value='high'>High</option>
-               <option value='medium'>Medium</option>
-               <option value='low'>Low</option>
-            </select>
+               options={[
+                  { value: 'all', label: 'All priorities' },
+                  { value: 'high', label: 'High' },
+                  { value: 'medium', label: 'Medium' },
+                  { value: 'low', label: 'Low' },
+               ]}
+            />
 
-            <select
-               value={filters.category}
-               onChange={(e) =>
-                  setFilters((f) => ({ ...f, category: e.target.value }))
+            <Select
+               aria-label='Filter by category'
+               value={filters.category ?? 'all'}
+               onValueChange={(category) =>
+                  setFilters((f) => ({ ...f, category }))
                }
-               className='text-sm cursor-pointer'
-            >
-               {categories.map((c) => (
-                  <option key={c} value={c}>
-                     {c === 'all' ? 'All categories' : c}
-                  </option>
-               ))}
-            </select>
+               options={categories.map((c) => ({
+                  value: c,
+                  label: c === 'all' ? 'All categories' : c,
+               }))}
+            />
          </div>
 
          {/* Results count */}
@@ -401,6 +436,7 @@ export default function TaskList({ initialTasks, userName }: TaskListProps) {
                   key={task.id}
                   task={task}
                   onStatusChange={handleStatusChange}
+                  statusPending={pendingStatusIds.has(task.id)}
                   onEdit={() => setEditTask(task)}
                   onDelete={() => handleDelete(task.id)}
                />

@@ -1,13 +1,15 @@
 'use client';
 
 import { Subtask, Task, TaskStatus } from '@/types';
-import { Bot } from 'lucide-react';
+import { Bot, Loader2 } from 'lucide-react';
 import { useState } from 'react';
 import toast from 'react-hot-toast';
+import Select from '@/components/ui/Select';
 
 interface TaskCardProps {
    task: Task;
    onStatusChange: (id: string, status: TaskStatus) => void;
+   statusPending?: boolean;
    onEdit: () => void;
    onDelete: () => void;
 }
@@ -29,6 +31,7 @@ const statusStyles = {
 export default function TaskCard({
    task,
    onStatusChange,
+   statusPending = false,
    onEdit,
    onDelete,
 }: TaskCardProps) {
@@ -57,6 +60,7 @@ export default function TaskCard({
 
    return (
       <div
+         aria-busy={statusPending}
          className={`bg-dark-card border border-dark-border rounded-xl p-4 transition-all ${task.status === 'done' ? 'opacity-60' : ''}`}
       >
          <div className='flex items-start gap-3'>
@@ -67,12 +71,17 @@ export default function TaskCard({
                      task.status === 'done' ? 'todo' : 'done',
                   )
                }
-               className={`mt-0.5 w-6 h-6 rounded-full border-2 flex-shrink-0 flex items-center justify-center transition-colors ${task.status === 'done' ? 'bg-green-500 border-green-500 text-white' : 'border-dark-border hover:border-green-400'}`}
+               disabled={statusPending}
+               className={`mt-0.5 w-6 h-6 rounded-full border-2 flex-shrink-0 flex items-center justify-center transition-colors disabled:cursor-not-allowed ${task.status === 'done' ? 'bg-green-500 border-green-500 text-white' : 'border-dark-border enabled:hover:border-green-400'}`}
                aria-label={
                   task.status === 'done' ? 'Mark as todo' : 'Mark as done'
                }
             >
-               {task.status === 'done' && <span className='text-xs'>✓</span>}
+               {statusPending ? (
+                  <Loader2 className='w-3.5 h-3.5 animate-spin' aria-hidden />
+               ) : (
+                  task.status === 'done' && <span className='text-xs'>✓</span>
+               )}
             </button>
 
             {/* Content */}
@@ -121,17 +130,28 @@ export default function TaskCard({
 
                {/* Footer row */}
                <div className='border-t border-dark-border mt-3 pt-3 flex items-center justify-between'>
-                  <select
-                     value={task.status}
-                     onChange={(e) =>
-                        onStatusChange(task.id, e.target.value as TaskStatus)
-                     }
-                     className='text-xs cursor-pointer'
-                  >
-                     <option value='todo'>To Do</option>
-                     <option value='in-progress'>In Progress</option>
-                     <option value='done'>Done</option>
-                  </select>
+                  <div className='flex items-center gap-2'>
+                     <Select<TaskStatus>
+                        aria-label='Task status'
+                        size='xs'
+                        value={task.status}
+                        onValueChange={(status) =>
+                           onStatusChange(task.id, status)
+                        }
+                        disabled={statusPending}
+                        options={[
+                           { value: 'todo', label: 'To Do' },
+                           { value: 'in-progress', label: 'In Progress' },
+                           { value: 'done', label: 'Done' },
+                        ]}
+                     />
+                     {statusPending && (
+                        <Loader2
+                           className='w-3.5 h-3.5 animate-spin text-content-muted'
+                           aria-hidden
+                        />
+                     )}
+                  </div>
 
                   <div className='flex items-center gap-1'>
                      <button

@@ -5,6 +5,7 @@ import { Loader2 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { Task, TaskPriority, TaskStatus } from '@/types';
 import AiUsageWarning from '@/components/ai/AiUsageWarning';
+import Select from '@/components/ui/Select';
 
 interface TaskFormProps {
    task?: Task;
@@ -16,6 +17,14 @@ const inputClass =
    'w-full bg-dark-hover text-content-primary border border-dark-border rounded-lg px-3 py-2 text-sm placeholder:text-content-muted focus:outline-none focus:ring-2 focus:ring-accent-blue focus:border-transparent transition-colors';
 
 const labelClass = 'block text-sm text-content-secondary mb-1.5';
+
+const CATEGORY_OPTIONS = [
+   { value: 'general', label: 'General' },
+   { value: 'work', label: 'Work' },
+   { value: 'personal', label: 'Personal' },
+   { value: 'health', label: 'Health' },
+   { value: 'learning', label: 'Learning' },
+];
 
 export default function TaskForm({ task, onSubmit, onCancel }: TaskFormProps) {
    const [title, setTitle] = useState(task?.title || '');
@@ -29,6 +38,11 @@ export default function TaskForm({ task, onSubmit, onCancel }: TaskFormProps) {
       task?.estimated_minutes?.toString() || '',
    );
    const [loading, setLoading] = useState(false);
+   // Keep a custom category (e.g. from the AI assistant) selectable when editing.
+   const categoryOptions =
+      task?.category && !CATEGORY_OPTIONS.some((o) => o.value === task.category)
+         ? [...CATEGORY_OPTIONS, { value: task.category, label: task.category }]
+         : CATEGORY_OPTIONS;
    const [aiLoading, setAiLoading] = useState(false);
    const [aiError, setAiError] = useState('');
 
@@ -110,45 +124,43 @@ export default function TaskForm({ task, onSubmit, onCancel }: TaskFormProps) {
             <div className='grid grid-cols-3 gap-3'>
                <div>
                   <label className={labelClass}>Priority</label>
-                  <select
+                  <Select<TaskPriority>
+                     aria-label='Task priority'
                      value={priority}
-                     onChange={(e) =>
-                        setPriority(e.target.value as TaskPriority)
-                     }
-                     className='w-full text-sm cursor-pointer'
-                  >
-                     <option value='low'>Low</option>
-                     <option value='medium'>Medium</option>
-                     <option value='high'>High</option>
-                  </select>
+                     onValueChange={setPriority}
+                     className='w-full'
+                     options={[
+                        { value: 'low', label: 'Low' },
+                        { value: 'medium', label: 'Medium' },
+                        { value: 'high', label: 'High' },
+                     ]}
+                  />
                </div>
 
                <div>
                   <label className={labelClass}>Status</label>
-                  <select
+                  <Select<TaskStatus>
+                     aria-label='Task status'
                      value={status}
-                     onChange={(e) => setStatus(e.target.value as TaskStatus)}
-                     className='w-full text-sm cursor-pointer'
-                  >
-                     <option value='todo'>To Do</option>
-                     <option value='in-progress'>In Progress</option>
-                     <option value='done'>Done</option>
-                  </select>
+                     onValueChange={setStatus}
+                     className='w-full'
+                     options={[
+                        { value: 'todo', label: 'To Do' },
+                        { value: 'in-progress', label: 'In Progress' },
+                        { value: 'done', label: 'Done' },
+                     ]}
+                  />
                </div>
 
                <div>
                   <label className={labelClass}>Category</label>
-                  <select
+                  <Select
+                     aria-label='Task category'
                      value={category}
-                     onChange={(e) => setCategory(e.target.value)}
-                     className='w-full text-sm cursor-pointer'
-                  >
-                     <option value='general'>General</option>
-                     <option value='work'>Work</option>
-                     <option value='personal'>Personal</option>
-                     <option value='health'>Health</option>
-                     <option value='learning'>Learning</option>
-                  </select>
+                     onValueChange={setCategory}
+                     className='w-full'
+                     options={categoryOptions}
+                  />
                </div>
             </div>
 
