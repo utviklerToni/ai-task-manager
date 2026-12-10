@@ -2,7 +2,8 @@ import { auth } from '@/lib/auth';
 import { redirect } from 'next/navigation';
 import Link from 'next/link';
 import { CheckSquare } from 'lucide-react';
-import { Toaster } from 'react-hot-toast';
+import AppToaster from '@/components/ui/AppToaster';
+import MotionProvider from '@/components/ui/MotionProvider';
 import SignOutButton from '@/components/ui/SignOutButton';
 
 export default async function DashboardLayout({
@@ -33,30 +34,10 @@ export default async function DashboardLayout({
             </div>
          </nav>
 
-         <main className='max-w-6xl mx-auto p-4 md:p-6'>{children}</main>
-         <Toaster
-            position='bottom-right'
-            toastOptions={{
-               style: {
-                  background: 'var(--slate-2)',
-                  color: 'var(--slate-12)',
-                  border: '1px solid var(--slate-6)',
-                  boxShadow: 'inset 0 1px 0 rgba(255, 255, 255, 0.04)',
-               },
-               success: {
-                  iconTheme: {
-                     primary: 'var(--green-9)',
-                     secondary: 'var(--slate-1)',
-                  },
-               },
-               error: {
-                  iconTheme: {
-                     primary: 'var(--red-9)',
-                     secondary: 'var(--slate-1)',
-                  },
-               },
-            }}
-         />
+         <main className='max-w-6xl mx-auto p-4 md:p-6'>
+            <MotionProvider>{children}</MotionProvider>
+         </main>
+         <AppToaster />
       </div>
    );
 }

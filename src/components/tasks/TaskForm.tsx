@@ -2,7 +2,7 @@
 
 import { CSSProperties, useEffect, useRef, useState } from 'react';
 import { Loader2 } from 'lucide-react';
-import toast from 'react-hot-toast';
+import { toast } from 'sonner';
 import { Task, TaskPriority, TaskStatus } from '@/types';
 import { isAbortError } from '@/lib/abort';
 import AiUsageWarning from '@/components/ai/AiUsageWarning';

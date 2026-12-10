@@ -1,9 +1,11 @@
 'use client';
 
 import { Task, TaskFilters, TaskPriority, TaskStatus } from '@/types';
-import { useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Bot, X } from 'lucide-react';
-import toast from 'react-hot-toast';
+import { AnimatePresence, m } from 'motion/react';
+import { toast } from 'sonner';
+import AnimatedNumber from '../ui/AnimatedNumber';
 import TaskForm from './TaskForm';
 import TaskCard from './TaskCard';
 import AiAssistant from '../ai/AiAssistant';
@@ -19,6 +21,39 @@ const STATUS_TABS: {
    { key: 'todo', label: 'To Do', dot: 'bg-accent-blue' },
    { key: 'done', label: 'Done', dot: 'bg-accent-green' },
 ];
+
+const STATUS_LABEL: Record<TaskStatus, string> = {
+   todo: 'To Do',
+   'in-progress': 'In Progress',
+   done: 'Done',
+};
+
+// First render: stagger the first few items, render the rest immediately.
+const INTRO_STAGGER_S = 0.04;
+const INTRO_MAX_ITEMS = 8;
+const UNDO_DELETE_MS = 5000;
+
+const introProps = (introDone: boolean, index: number, delay = 0) => ({
+   initial:
+      !introDone && index >= INTRO_MAX_ITEMS
+         ? (false as const)
+         : { opacity: 0, y: 8 },
+   animate: {
+      opacity: 1,
+      y: 0,
+      transition: {
+         duration: 0.25,
+         delay: !introDone ? index * INTRO_STAGGER_S : delay,
+      },
+   },
+   exit: { opacity: 0, scale: 0.96, transition: { duration: 0.15 } },
+});
+
+interface PendingDelete {
+   task: Task;
+   index: number;
+   toastId: string | number;
+}
 
 interface TaskListProps {
    initialTasks: Task[];
@@ -37,8 +72,6 @@ export default function TaskList({ initialTasks, userName }: TaskListProps) {
    const [editTask, setEditTask] = useState<Task | null>(null);
    const [showAi, setShowAi] = useState(false);
    const [tabIndex, setTabIndex] = useState(0);
-   const [deleteId, setDeleteId] = useState<string | null>(null);
-   const [deleteLoading, setDeleteLoading] = useState(false);
    // Tasks with a status PATCH in flight. The ref gives a synchronous guard
    // against double clicks; the state drives the card's pending UI.
    const pendingStatusRef = useRef<Set<string>>(new Set());
@@ -49,6 +82,51 @@ export default function TaskList({ initialTasks, userName }: TaskListProps) {
    const [enterOrder, setEnterOrder] = useState<Map<string, number>>(
       new Map(),
    );
+   // Per-task counter; bumping it shakes that card.
+   const [shakeSignals, setShakeSignals] = useState<Record<string, number>>(
+      {},
+   );
+   // Screen-reader announcements (the aria-live region below).
+   const [announcement, setAnnouncement] = useState({ id: 0, text: '' });
+   // False during the first render, so only the intro gets the stagger.
+   const [introDone, setIntroDone] = useState(false);
+   // Deleted tasks waiting for their Undo toast to close.
+   const pendingDeletes = useRef<Map<string, PendingDelete>>(new Map());
+   // Latest tasks for callbacks that run later (toast Undo/Retry buttons).
+   const tasksRef = useRef(tasks);
+
+   useEffect(() => {
+      tasksRef.current = tasks;
+   }, [tasks]);
+
+   useEffect(() => {
+      const id = requestAnimationFrame(() => setIntroDone(true));
+      return () => cancelAnimationFrame(id);
+   }, []);
+
+   // Send pending deletes if the page goes away or the list unmounts before
+   // their toasts close. keepalive lets the request outlive the page.
+   useEffect(() => {
+      const pending = pendingDeletes.current;
+      const flush = () => {
+         const entries = [...pending];
+         pending.clear();
+         for (const [id, { toastId }] of entries) {
+            fetch(`/api/tasks/${id}`, { method: 'DELETE', keepalive: true }).catch(
+               () => {},
+            );
+            toast.dismiss(toastId);
+         }
+      };
+      window.addEventListener('pagehide', flush);
+      return () => {
+         window.removeEventListener('pagehide', flush);
+         flush();
+      };
+   }, []);
+
+   const announce = (text: string) =>
+      setAnnouncement((a) => ({ id: a.id + 1, text }));
 
    const firstName =
       userName?.split(' ')[0] || userName?.split('@')[0] || 'there';
@@ -107,6 +185,7 @@ export default function TaskList({ initialTasks, userName }: TaskListProps) {
          setTasks((prev) => [json.task, ...prev]);
          setShowForm(false);
          toast.success('Task created');
+         announce(`Created “${json.task.title}”.`);
       }
    };
 
@@ -125,27 +204,53 @@ export default function TaskList({ initialTasks, userName }: TaskListProps) {
          setTasks((prev) => prev.map((t) => (t.id === id ? json.task : t)));
          setEditTask(null);
          toast.success('Task updated');
+         announce(`Saved changes to “${json.task.title}”.`);
       }
    };
 
-   const handleDelete = (id: string) => {
-      setDeleteId(id);
+   const restoreTask = ({ task, index }: PendingDelete) =>
+      setTasks((prev) =>
+         prev.some((t) => t.id === task.id)
+            ? prev
+            : [...prev.slice(0, index), task, ...prev.slice(index)],
+      );
+
+   // Runs when the Undo toast closes (timeout, swipe or close button).
+   const commitDelete = async (id: string) => {
+      const pending = pendingDeletes.current.get(id);
+      if (!pending) return; // undone, or already flushed
+      pendingDeletes.current.delete(id);
+      try {
+         const res = await fetch(`/api/tasks/${id}`, { method: 'DELETE' });
+         if (!res.ok) throw new Error();
+      } catch {
+         restoreTask(pending);
+         toast.error("Couldn't delete task");
+         announce(`Couldn't delete “${pending.task.title}”. It's back in the list.`);
+      }
    };
 
-   const confirmDelete = async () => {
-      if (!deleteId) return;
-      setDeleteLoading(true);
-      const res = await fetch(`/api/tasks/${deleteId}`, { method: 'DELETE' });
-      if (!res.ok) {
-         toast.error('Failed to delete task');
-         setDeleteId(null);
-         setDeleteLoading(false);
-         return;
-      }
-      setTasks((prev) => prev.filter((t) => t.id !== deleteId));
-      toast.success('Task deleted');
-      setDeleteId(null);
-      setDeleteLoading(false);
+   const undoDelete = (id: string) => {
+      const pending = pendingDeletes.current.get(id);
+      if (!pending) return;
+      pendingDeletes.current.delete(id);
+      restoreTask(pending);
+      announce(`Restored “${pending.task.title}”.`);
+   };
+
+   // Hide now, delete for real only when the Undo toast closes.
+   const handleDelete = (task: Task) => {
+      const index = tasksRef.current.findIndex((t) => t.id === task.id);
+      if (index === -1 || pendingDeletes.current.has(task.id)) return;
+      setTasks((prev) => prev.filter((t) => t.id !== task.id));
+      const toastId = toast('Task deleted', {
+         duration: UNDO_DELETE_MS,
+         action: { label: 'Undo', onClick: () => undoDelete(task.id) },
+         onAutoClose: () => commitDelete(task.id),
+         onDismiss: () => commitDelete(task.id),
+      });
+      pendingDeletes.current.set(task.id, { task, index, toastId });
+      announce(`Deleted “${task.title}”. Undo is available for 5 seconds.`);
    };
 
    const setStatusPending = (id: string, pending: boolean) => {
@@ -154,11 +259,18 @@ export default function TaskList({ initialTasks, userName }: TaskListProps) {
       setPendingStatusIds(new Set(pendingStatusRef.current));
    };
 
-   const handleStatusChange = async (id: string, status: TaskStatus) => {
+   const handleStatusChange = async (
+      id: string,
+      status: TaskStatus,
+      { isUndo = false }: { isUndo?: boolean } = {},
+   ) => {
       // Ignore new changes while this task's previous PATCH is still pending.
       if (pendingStatusRef.current.has(id)) return;
-      const previousStatus = tasks.find((t) => t.id === id)?.status;
-      if (!previousStatus || previousStatus === status) return;
+      // Read through the ref: Undo/Retry run from toasts after re-renders.
+      const task = tasksRef.current.find((t) => t.id === id);
+      if (!task || task.status === status) return;
+      const previousStatus = task.status;
+      const label = STATUS_LABEL[status];
 
       setStatusPending(id, true);
       // Optimistic update: card, stats and status panel all read from `tasks`.
@@ -175,14 +287,33 @@ export default function TaskList({ initialTasks, userName }: TaskListProps) {
          if (json.task) {
             setTasks((prev) => prev.map((t) => (t.id === id ? json.task : t)));
          }
-         toast.success('Task updated');
+         if (isUndo) {
+            toast(`Moved back to ${label}`);
+            announce(`Moved “${task.title}” back to ${label}.`);
+         } else {
+            toast.success(`Moved to ${label}`, {
+               action: {
+                  label: 'Undo',
+                  onClick: () =>
+                     handleStatusChange(id, previousStatus, { isUndo: true }),
+               },
+            });
+            announce(`Moved “${task.title}” to ${label}.`);
+         }
       } catch {
          setTasks((prev) =>
             prev.map((t) =>
                t.id === id ? { ...t, status: previousStatus } : t,
             ),
          );
-         toast.error('Failed to update task');
+         setShakeSignals((s) => ({ ...s, [id]: (s[id] ?? 0) + 1 }));
+         toast.error("Couldn't update task", {
+            action: {
+               label: 'Retry',
+               onClick: () => handleStatusChange(id, status, { isUndo }),
+            },
+         });
+         announce(`Couldn't update “${task.title}”. It's back in ${STATUS_LABEL[previousStatus]}.`);
       } finally {
          setStatusPending(id, false);
       }
@@ -243,13 +374,13 @@ export default function TaskList({ initialTasks, userName }: TaskListProps) {
                <div className='flex gap-8 px-1'>
                   <div>
                      <p className='text-2xl font-bold text-content-primary'>
-                        {stats.total}
+                        <AnimatedNumber value={stats.total} />
                      </p>
                      <p className='text-xs text-content-muted mt-0.5'>Total</p>
                   </div>
                   <div>
                      <p className='text-2xl font-bold text-accent-amber'>
-                        {stats.inProgress}
+                        <AnimatedNumber value={stats.inProgress} />
                      </p>
                      <p className='text-xs text-content-muted mt-0.5'>
                         In Progress
@@ -257,13 +388,13 @@ export default function TaskList({ initialTasks, userName }: TaskListProps) {
                   </div>
                   <div>
                      <p className='text-2xl font-bold text-accent-green'>
-                        {stats.done}
+                        <AnimatedNumber value={stats.done} />
                      </p>
                      <p className='text-xs text-content-muted mt-0.5'>Done</p>
                   </div>
                   <div>
                      <p className='text-2xl font-bold text-accent-blue'>
-                        {stats.todo}
+                        <AnimatedNumber value={stats.todo} />
                      </p>
                      <p className='text-xs text-content-muted mt-0.5'>To Do</p>
                   </div>
@@ -299,17 +430,24 @@ export default function TaskList({ initialTasks, userName }: TaskListProps) {
                   </div>
 
                   {/* Task rows */}
-                  <div className='flex-1 overflow-y-auto min-h-0 divide-y divide-dark-border'>
-                     {carouselTasks.length === 0 ? (
+                  {/* layoutScroll: layout animations measure correctly when scrolled. */}
+                  <m.div
+                     layoutScroll
+                     className='relative flex-1 overflow-y-auto min-h-0 divide-y divide-dark-border'
+                  >
+                     {carouselTasks.length === 0 && (
                         <div className='flex items-center justify-center py-12'>
                            <p className='text-content-muted text-sm'>
                               No {currentTab.label.toLowerCase()} tasks
                            </p>
                         </div>
-                     ) : (
-                        carouselTasks.map((task) => (
-                           <div
+                     )}
+                     <AnimatePresence mode='popLayout'>
+                        {carouselTasks.map((task, i) => (
+                           <m.div
                               key={task.id}
+                              layout
+                              {...introProps(introDone, i)}
                               className='px-5 py-3 flex items-center gap-3 hover:bg-dark-hover transition-colors group cursor-default'
                            >
                               <span
@@ -336,10 +474,10 @@ export default function TaskList({ initialTasks, userName }: TaskListProps) {
                                     {task.priority}
                                  </span>
                               </div>
-                           </div>
-                        ))
-                     )}
-                  </div>
+                           </m.div>
+                        ))}
+                     </AnimatePresence>
+                  </m.div>
 
                   {/* Footer count */}
                   <div className='flex-shrink-0 px-5 py-3 border-t border-dark-border'>
@@ -435,18 +573,31 @@ export default function TaskList({ initialTasks, userName }: TaskListProps) {
          )}
 
          {/* Task grid */}
-         <div className='grid gap-3 grid-cols-1 md:grid-cols-2 items-start'>
-            {filtered.map((task) => (
-               <TaskCard
-                  key={task.id}
-                  task={task}
-                  onStatusChange={handleStatusChange}
-                  statusPending={pendingStatusIds.has(task.id)}
-                  enterIndex={enterOrder.get(task.id)}
-                  onEdit={() => setEditTask(task)}
-                  onDelete={() => handleDelete(task.id)}
-               />
-            ))}
+         <div className='relative grid gap-3 grid-cols-1 md:grid-cols-2 items-start'>
+            <AnimatePresence mode='popLayout'>
+               {filtered.map((task, i) => (
+                  <m.div
+                     key={task.id}
+                     layout
+                     // AI batches stagger in; other new cards enter at once.
+                     {...introProps(introDone, i, (enterOrder.get(task.id) ?? 0) * 0.07)}
+                  >
+                     <TaskCard
+                        task={task}
+                        onStatusChange={handleStatusChange}
+                        statusPending={pendingStatusIds.has(task.id)}
+                        shakeSignal={shakeSignals[task.id]}
+                        onEdit={() => setEditTask(task)}
+                        onDelete={() => handleDelete(task)}
+                     />
+                  </m.div>
+               ))}
+            </AnimatePresence>
+         </div>
+
+         {/* Announces status changes, deletes and restores. */}
+         <div aria-live='polite' aria-atomic='true' className='sr-only'>
+            <p key={announcement.id}>{announcement.text}</p>
          </div>
 
          {(showForm || editTask) && (
@@ -484,33 +635,6 @@ export default function TaskList({ initialTasks, userName }: TaskListProps) {
             </div>
          )}
 
-         {deleteId && (
-            <div className='fixed inset-0 bg-black/60 backdrop-blur-sm flex items-center justify-center z-50 p-4'>
-               <div className='bg-dark-card border border-dark-border rounded-xl shadow-card p-6 w-full max-w-sm'>
-                  <h3 className='text-content-primary font-semibold text-base mb-2'>
-                     Delete task?
-                  </h3>
-                  <p className='text-content-secondary text-sm mb-6'>
-                     This action cannot be undone.
-                  </p>
-                  <div className='flex gap-3'>
-                     <button
-                        onClick={() => setDeleteId(null)}
-                        className='flex-1 bg-dark-hover hover:bg-dark-border text-content-primary font-medium py-2 rounded-lg text-sm transition-colors'
-                     >
-                        Cancel
-                     </button>
-                     <button
-                        onClick={confirmDelete}
-                        disabled={deleteLoading}
-                        className='flex-1 bg-danger hover:bg-danger-hover disabled:opacity-50 text-white font-medium py-2 rounded-lg text-sm transition-colors'
-                     >
-                        {deleteLoading ? 'Deleting...' : 'Delete'}
-                     </button>
-                  </div>
-               </div>
-            </div>
-         )}
       </div>
    );
 }
