@@ -4,22 +4,42 @@ import { test } from 'node:test';
 import vm from 'node:vm';
 import ts from 'typescript';
 
-const source = ts.transpileModule(
-   readFileSync('src/app/api/ai/route.ts', 'utf8'),
+const transpile = (path) => ts.transpileModule(
+   readFileSync(path, 'utf8'),
    { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020 } },
 ).outputText;
+const source = transpile('src/app/api/ai/route.ts');
+const timingSource = transpile('src/lib/timing.ts');
+
+// The real timing helper (no dependencies), with its log lines captured.
+function loadTiming(logs) {
+   const context = {
+      exports: {},
+      performance,
+      process: { env: {} },
+      console: { log: (line) => logs.push(line) },
+   };
+   vm.runInNewContext(timingSource, context);
+   return context.exports;
+}
 
 // Exercise the actual route with auth, storage, and paid API calls replaced.
 function setup({ signedIn = true, databaseFails = false, aiFails = false } = {}) {
    const state = { reservations: 0, aiCalls: 0 };
+   const logs = [];
    const resetAt = new Date(Date.now() + 86_400_000).toISOString();
    const ai = async () => {
       state.aiCalls++;
       if (aiFails) throw new Error('Provider unavailable');
-      return { message: 'OK' };
+      return {
+         result: { message: 'OK' },
+         usage: { output_tokens: 42 },
+         stop_reason: 'end_turn',
+      };
    };
    const imports = {
       'next/server': { NextResponse: Response },
+      '@/lib/timing': loadTiming(logs),
       '@/lib/auth': { auth: async () => signedIn ? { user: { id: 'session-user' } } : null },
       '@/lib/anthropic': {
          breakdownTask: ai,
@@ -54,6 +74,7 @@ function setup({ signedIn = true, databaseFails = false, aiFails = false } = {})
    vm.runInNewContext(source, context);
    return {
       state,
+      logs,
       post(body, raw = false) {
          return context.exports.POST(new Request('http://localhost/api/ai', {
             method: 'POST',
@@ -112,4 +133,38 @@ test('failed Anthropic attempts still consume quota', async () => {
    }
    assert.equal((await post({ action: 'priority', title: 'Task' })).status, 429);
    assert.deepEqual(state, { reservations: 6, aiCalls: 6 });
+});
+
+test('clients receive only the AI result, not usage metadata', async () => {
+   const { post } = setup();
+   const response = await post({ action: 'priority', title: 'Task' });
+   assert.equal(response.status, 200);
+   assert.deepEqual(await response.json(), { message: 'OK' });
+});
+
+test('every response gets Server-Timing and one [timing] log line', async () => {
+   const cases = [
+      [{ signedIn: false }, { action: 'priority', title: 'Task' }, 401],
+      [{}, { action: 'unknown' }, 400],
+      [{ databaseFails: true }, { action: 'priority', title: 'Task' }, 503],
+      [{ aiFails: true }, { action: 'priority', title: 'Task' }, 503],
+      [{}, { action: 'priority', title: 'Task' }, 200],
+   ];
+   for (const [options, body, status] of cases) {
+      const { post, logs } = setup(options);
+      const response = await post(body);
+      assert.equal(response.status, status);
+      assert.match(response.headers.get('Server-Timing'), /total;dur=\d+/);
+      assert.equal(logs.length, 1);
+      assert.match(logs[0], /^\[timing\] route=ai /);
+   }
+});
+
+test('timing logs contain no user data', async () => {
+   const { post, logs } = setup();
+   await post({ action: 'priority', title: 'Secret task title', user_id: 'forged-user' });
+   assert.match(logs[0], /auth=\d+ quota=\d+ claude=\d+ output_tokens=42 stop_reason=end_turn total=\d+$/);
+   for (const secret of ['session-user', 'forged-user', 'Secret task title', 'OK']) {
+      assert.ok(!logs[0].includes(secret), `log line leaked: ${secret}`);
+   }
 });
