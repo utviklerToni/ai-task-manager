@@ -24,12 +24,16 @@ function loadTiming(logs) {
 }
 
 // Exercise the actual route with auth, storage, and paid API calls replaced.
-function setup({ signedIn = true, databaseFails = false, aiFails = false } = {}) {
+function setup({ signedIn = true, databaseFails = false, aiFails = false, onAiCall } = {}) {
    const state = { reservations: 0, aiCalls: 0 };
    const logs = [];
+   const errors = [];
+   const signals = [];
    const resetAt = new Date(Date.now() + 86_400_000).toISOString();
-   const ai = async () => {
+   const ai = async (...args) => {
       state.aiCalls++;
+      signals.push(args.at(-1));
+      if (onAiCall) await onAiCall();
       if (aiFails) throw new Error('Provider unavailable');
       return {
          result: { message: 'OK' },
@@ -69,17 +73,20 @@ function setup({ signedIn = true, databaseFails = false, aiFails = false } = {})
          assert.ok(imports[name], `Unexpected import: ${name}`);
          return imports[name];
       },
-      console: { error() {} },
+      console: { error: (...args) => errors.push(args) },
    };
    vm.runInNewContext(source, context);
    return {
       state,
       logs,
-      post(body, raw = false) {
+      errors,
+      signals,
+      post(body, raw = false, signal) {
          return context.exports.POST(new Request('http://localhost/api/ai', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: raw ? body : JSON.stringify(body),
+            signal,
          }));
       },
    };
@@ -167,4 +174,34 @@ test('timing logs contain no user data', async () => {
    for (const secret of ['session-user', 'forged-user', 'Secret task title', 'OK']) {
       assert.ok(!logs[0].includes(secret), `log line leaked: ${secret}`);
    }
+});
+
+test('each action passes the request signal through to the Claude call', async () => {
+   const { post, signals } = setup();
+   const bodies = [
+      { action: 'priority', title: 'Task' },
+      { action: 'breakdown', title: 'Task' },
+      { action: 'natural-language', input: 'Task' },
+   ];
+   for (const [i, body] of bodies.entries()) {
+      const controller = new AbortController();
+      assert.equal((await post(body, false, controller.signal)).status, 200);
+      const signal = signals[i];
+      assert.ok(signal instanceof AbortSignal);
+      assert.equal(signal.aborted, false);
+      controller.abort();
+      assert.equal(signal.aborted, true, 'route must forward request.signal');
+   }
+});
+
+test('a client abort mid-call returns 499 without an error log', async () => {
+   const controller = new AbortController();
+   const { post, errors, logs } = setup({
+      aiFails: true,
+      onAiCall: () => controller.abort(),
+   });
+   const response = await post({ action: 'breakdown', title: 'Task' }, false, controller.signal);
+   assert.equal(response.status, 499);
+   assert.equal(errors.length, 0);
+   assert.match(logs[0], / aborted=true /);
 });

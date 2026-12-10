@@ -40,7 +40,7 @@ export default function Select<T extends string>({
       >
          <RadixSelect.Trigger
             aria-label={ariaLabel}
-            className={`inline-flex items-center justify-between gap-2 bg-dark-card text-content-primary border border-dark-border rounded-lg pl-3 pr-2.5 cursor-pointer transition-colors hover:border-dark-border2 focus:outline-none focus-visible:border-accent-blue focus-visible:ring-2 focus-visible:ring-accent-blue/20 data-[state=open]:border-accent-blue disabled:cursor-not-allowed disabled:opacity-50 ${triggerSize[size]} ${className}`}
+            className={`inline-flex items-center justify-between gap-2 bg-dark-input text-content-primary border border-dark-border rounded-lg pl-3 pr-2.5 cursor-pointer transition-colors hover:border-dark-border2 data-[state=open]:border-focus disabled:cursor-not-allowed disabled:opacity-50 ${triggerSize[size]} ${className}`}
          >
             <RadixSelect.Value />
             <RadixSelect.Icon className='text-content-secondary'>
@@ -64,7 +64,7 @@ export default function Select<T extends string>({
                            value={option.value}
                            className={`relative flex items-center rounded-md pl-7 pr-3 py-1.5 text-content-secondary cursor-pointer select-none outline-none data-[highlighted]:bg-dark-hover data-[highlighted]:text-content-primary data-[state=checked]:text-content-primary data-[disabled]:opacity-50 data-[disabled]:pointer-events-none ${size === 'xs' ? 'text-xs' : 'text-sm'}`}
                         >
-                           <RadixSelect.ItemIndicator className='absolute left-2 inline-flex items-center text-accent-blue'>
+                           <RadixSelect.ItemIndicator className='absolute left-2 inline-flex items-center text-accent-indigo'>
                               <Check size={14} aria-hidden />
                            </RadixSelect.ItemIndicator>
                            <RadixSelect.ItemText>{option.label}</RadixSelect.ItemText>
