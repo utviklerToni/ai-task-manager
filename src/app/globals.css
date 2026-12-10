@@ -72,6 +72,17 @@ input:autofill {
    color: var(--slate-12) !important;
 }
 
+/* Global keyboard focus ring for interactive elements. In the base layer so a
+   component can still opt out with a utility (e.g. Select options use
+   outline-none: their highlighted background is the indicator). Text inputs
+   are not matched and keep their own focus:ring-focus. */
+@layer base {
+   :where(button, a, [role='button'], [tabindex]):focus-visible {
+      outline: 2px solid var(--indigo-9);
+      outline-offset: 2px;
+   }
+}
+
 /* ── Tones: Radix step 3 background, step 6 border, step 11 text ── */
 
 @layer components {
@@ -127,11 +138,14 @@ input:autofill {
    }
 }
 
-/* Sonner's default focus ring is translucent black, invisible on dark toasts. */
+/* Sonner sets outline: 0 at higher specificity than the global ring, so
+   re-apply the same ring to toasts and their buttons. */
 [data-sonner-toast]:focus-visible,
 [data-sonner-toast] [data-button]:focus-visible,
 [data-sonner-toast] [data-close-button]:focus-visible {
-   box-shadow: 0 0 0 2px var(--indigo-9) !important;
+   outline: 2px solid var(--indigo-9) !important;
+   outline-offset: 2px;
+   box-shadow: none !important;
 }
 
 /* ── Loading states ───────────────────────────────────────────── */
