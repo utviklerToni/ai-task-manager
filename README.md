@@ -26,7 +26,7 @@ built with Next.js 16, Supabase, and Anthropic Claude.
 - Framework: Next.js 16 App Router with TypeScript
 - Auth: NextAuth v5 with JWT sessions
 - Database: Supabase (PostgreSQL) with Row Level Security
-- AI: Anthropic Claude API (claude-sonnet-4-5)
+- AI: Anthropic Claude API (claude-sonnet-5-5)
 - Styling: Tailwind CSS v3
 - Deployment: Vercel with automatic deploys on push
 - CI/CD: GitHub Actions — typecheck and lint on every push

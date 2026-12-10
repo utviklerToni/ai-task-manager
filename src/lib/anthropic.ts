@@ -5,7 +5,7 @@ const client = new Anthropic({
    apiKey: process.env.ANTHROPIC_API_KEY,
 });
 
-const MODEL = 'claude-sonnet-4-5';
+const MODEL = process.env.ANTHROPIC_MODEL ?? 'claude-sonnet-5-5';
 
 // Break down a natural language task description into subtasks
 export async function breakdownTask(
@@ -31,12 +31,17 @@ Generate 3-6 specific, actionable subtasks. Be concise.`;
 
    const response = await client.messages.create({
       model: MODEL,
-      max_tokens: 1000,
+      max_tokens: 2048,
+      output_config: { effort: 'low' },
       messages: [{ role: 'user', content: prompt }],
    });
 
-   const text =
-      response.content[0].type === 'text' ? response.content[0].text : '';
+   if (response.stop_reason === 'max_tokens') {
+      console.warn('[ai] breakdownTask hit max_tokens', response.usage);
+   }
+
+   const block = response.content.find((b) => b.type === 'text');
+   const text = block?.type === 'text' ? block.text : '';
 
    try {
       const clean = text.replace(/```json|```/g, '').trim();
@@ -67,12 +72,17 @@ Priority must be exactly one of: "low", "medium", "high"`;
 
    const response = await client.messages.create({
       model: MODEL,
-      max_tokens: 200,
+      max_tokens: 1024,
+      output_config: { effort: 'low' },
       messages: [{ role: 'user', content: prompt }],
    });
 
-   const text =
-      response.content[0].type === 'text' ? response.content[0].text : '';
+   if (response.stop_reason === 'max_tokens') {
+      console.warn('[ai] suggestPriority hit max_tokens', response.usage);
+   }
+
+   const block = response.content.find((b) => b.type === 'text');
+   const text = block?.type === 'text' ? block.text : '';
 
    try {
       const clean = text.replace(/```json|```/g, '').trim();
@@ -116,12 +126,17 @@ Generate 1-4 tasks maximum. Be specific and actionable.`;
 
    const response = await client.messages.create({
       model: MODEL,
-      max_tokens: 2000,
+      max_tokens: 4096,
+      output_config: { effort: 'low' },
       messages: [{ role: 'user', content: prompt }],
    });
 
-   const text =
-      response.content[0].type === 'text' ? response.content[0].text : '';
+   if (response.stop_reason === 'max_tokens') {
+      console.warn('[ai] createTasksFromNaturalLanguage hit max_tokens', response.usage);
+   }
+
+   const block = response.content.find((b) => b.type === 'text');
+   const text = block?.type === 'text' ? block.text : '';
 
    try {
       const clean = text.replace(/```json|```/g, '').trim();
