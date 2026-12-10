@@ -7,6 +7,9 @@ const client = new Anthropic({
 
 const MODEL = process.env.ANTHROPIC_MODEL ?? 'claude-sonnet-5-5';
 
+// Each helper takes an optional AbortSignal (pass `request.signal` from the
+// route) so a client cancelling its fetch also cancels the upstream call.
+
 // `result` is what the API route sends to the client; `usage` and
 // `stop_reason` are for server-side timing logs only.
 export interface AiCallResult {
@@ -19,6 +22,7 @@ export interface AiCallResult {
 export async function breakdownTask(
    title: string,
    description?: string,
+   signal?: AbortSignal,
 ): Promise<AiCallResult> {
    const prompt = `You are a productivity assistant. Break down this task into actionable subtasks.
 
@@ -42,7 +46,7 @@ Generate 3-6 specific, actionable subtasks. Be concise.`;
       max_tokens: 2048,
       output_config: { effort: 'low' },
       messages: [{ role: 'user', content: prompt }],
-   });
+   }, { signal });
 
    if (response.stop_reason === 'max_tokens') {
       console.warn('[ai] breakdownTask hit max_tokens', response.usage);
@@ -67,6 +71,7 @@ Generate 3-6 specific, actionable subtasks. Be concise.`;
 export async function suggestPriority(
    title: string,
    description?: string,
+   signal?: AbortSignal,
 ): Promise<AiCallResult> {
    const prompt = `You are a productivity assistant. Suggest a priority level for this task.
 
@@ -87,7 +92,7 @@ Priority must be exactly one of: "low", "medium", "high"`;
       max_tokens: 1024,
       output_config: { effort: 'low' },
       messages: [{ role: 'user', content: prompt }],
-   });
+   }, { signal });
 
    if (response.stop_reason === 'max_tokens') {
       console.warn('[ai] suggestPriority hit max_tokens', response.usage);
@@ -114,6 +119,7 @@ Priority must be exactly one of: "low", "medium", "high"`;
 // Create tasks from natural language
 export async function createTasksFromNaturalLanguage(
    input: string,
+   signal?: AbortSignal,
 ): Promise<AiCallResult> {
    const prompt = `You are a productivity assistant. Convert this natural language input into structured tasks.
 
@@ -145,7 +151,7 @@ Generate 1-4 tasks maximum. Be specific and actionable.`;
       max_tokens: 4096,
       output_config: { effort: 'low' },
       messages: [{ role: 'user', content: prompt }],
-   });
+   }, { signal });
 
    if (response.stop_reason === 'max_tokens') {
       console.warn('[ai] createTasksFromNaturalLanguage hit max_tokens', response.usage);

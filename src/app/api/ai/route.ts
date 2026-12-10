@@ -120,19 +120,19 @@ async function handlePost(request: NextRequest, timer: Timer) {
       switch (action) {
          case 'breakdown':
             const breakdown = await callClaude(() =>
-               breakdownTask(title, description),
+               breakdownTask(title, description, request.signal),
             );
             return NextResponse.json(breakdown, { headers });
 
          case 'priority':
             const priority = await callClaude(() =>
-               suggestPriority(title, description),
+               suggestPriority(title, description, request.signal),
             );
             return NextResponse.json(priority, { headers });
 
          case 'natural-language':
             const tasks = await callClaude(() =>
-               createTasksFromNaturalLanguage(input),
+               createTasksFromNaturalLanguage(input, request.signal),
             );
             return NextResponse.json(tasks, { headers });
 
@@ -143,6 +143,12 @@ async function handlePost(request: NextRequest, timer: Timer) {
             );
       }
    } catch (error) {
+      // The client cancelled (AbortController) and request.signal stopped the
+      // Claude call. Nobody is listening, so skip the error log and send 499.
+      if (request.signal.aborted) {
+         timer.set('aborted', 'true');
+         return new NextResponse(null, { status: 499, headers });
+      }
       console.error('AI API error:', error);
       return NextResponse.json(
          { error: 'AI service unavailable' },

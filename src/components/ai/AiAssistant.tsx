@@ -1,9 +1,11 @@
 'use client';
 
 import { Task } from '@/types';
-import { useState } from 'react';
+import { CSSProperties, useEffect, useRef, useState } from 'react';
 import { Sparkles, Wrench } from 'lucide-react';
+import { isAbortError } from '@/lib/abort';
 import AiUsageWarning from './AiUsageWarning';
+import AiThinking from './AiThinking';
 
 interface AiAssistantProps {
    onTasksCreated: (tasks: Task[]) => void;
@@ -18,11 +20,18 @@ export default function AiAssistant({ onTasksCreated }: AiAssistantProps) {
    );
 
    const [input, setInput] = useState('');
-   const [nlLoading, setNlLoading] = useState(false);
+   // thinking = waiting on Claude (cancellable); saving = creating the tasks.
+   const [nlPhase, setNlPhase] = useState<'idle' | 'thinking' | 'saving'>(
+      'idle',
+   );
+   const [nlStartedAt, setNlStartedAt] = useState(0);
    const [nlMessage, setNlMessage] = useState('');
+   const nlAbort = useRef<AbortController | null>(null);
 
    const [breakdownTitle, setBreakdownTitle] = useState('');
    const [breakdownLoading, setBreakdownLoading] = useState(false);
+   const [breakdownStartedAt, setBreakdownStartedAt] = useState(0);
+   const breakdownAbort = useRef<AbortController | null>(null);
    const [breakdownError, setBreakdownError] = useState('');
    const [breakdownResult, setBreakdownResult] = useState<{
       subtasks: Array<{ id: string; title: string; completed: boolean }>;
@@ -31,9 +40,21 @@ export default function AiAssistant({ onTasksCreated }: AiAssistantProps) {
    } | null>(null);
    const [createLoading, setCreateLoading] = useState(false);
 
+   // Closing the panel cancels any in-flight Claude request.
+   useEffect(
+      () => () => {
+         nlAbort.current?.abort();
+         breakdownAbort.current?.abort();
+      },
+      [],
+   );
+
    const handleNaturalLanguage = async () => {
       if (!input.trim()) return;
-      setNlLoading(true);
+      const controller = new AbortController();
+      nlAbort.current = controller;
+      setNlStartedAt(performance.now());
+      setNlPhase('thinking');
       setNlMessage('');
 
       try {
@@ -41,8 +62,11 @@ export default function AiAssistant({ onTasksCreated }: AiAssistantProps) {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ action: 'natural-language', input }),
+            signal: controller.signal,
          });
          const aiData = await aiRes.json();
+         // Cancel clicked after the body arrived: drop the result.
+         if (controller.signal.aborted) return;
 
          if (!aiRes.ok) {
             throw new Error(aiData.error || 'AI request failed. Please try again.');
@@ -50,9 +74,12 @@ export default function AiAssistant({ onTasksCreated }: AiAssistantProps) {
 
          if (!aiData.tasks?.length) {
             setNlMessage('No tasks generated. Try being more specific.');
-            setNlLoading(false);
             return;
          }
+
+         // Claude has answered; saving is not cancellable so we never leave
+         // half the tasks created.
+         setNlPhase('saving');
 
          const createdTasks: Task[] = [];
          for (const taskData of aiData.tasks) {
@@ -73,18 +100,27 @@ export default function AiAssistant({ onTasksCreated }: AiAssistantProps) {
             );
          }
       } catch (error) {
-         setNlMessage(
-            error instanceof Error
-               ? error.message
-               : 'Something went wrong. Please try again.',
-         );
+         // A cancelled request is not an error: no message, no toast.
+         if (!isAbortError(error)) {
+            setNlMessage(
+               error instanceof Error
+                  ? error.message
+                  : 'Something went wrong. Please try again.',
+            );
+         }
+      } finally {
+         if (nlAbort.current === controller) {
+            nlAbort.current = null;
+            setNlPhase('idle');
+         }
       }
-
-      setNlLoading(false);
    };
 
    const handleBreakdown = async () => {
       if (!breakdownTitle.trim()) return;
+      const controller = new AbortController();
+      breakdownAbort.current = controller;
+      setBreakdownStartedAt(performance.now());
       setBreakdownLoading(true);
       setBreakdownResult(null);
       setBreakdownError('');
@@ -97,22 +133,29 @@ export default function AiAssistant({ onTasksCreated }: AiAssistantProps) {
                action: 'breakdown',
                title: breakdownTitle,
             }),
+            signal: controller.signal,
          });
          const data = await res.json();
+         if (controller.signal.aborted) return;
          if (!res.ok) {
             throw new Error(data.error || 'AI request failed. Please try again.');
          }
          setBreakdownResult(data);
       } catch (error) {
          setBreakdownResult(null);
-         setBreakdownError(
-            error instanceof Error
-               ? error.message
-               : 'Something went wrong. Please try again.',
-         );
+         if (!isAbortError(error)) {
+            setBreakdownError(
+               error instanceof Error
+                  ? error.message
+                  : 'Something went wrong. Please try again.',
+            );
+         }
+      } finally {
+         if (breakdownAbort.current === controller) {
+            breakdownAbort.current = null;
+            setBreakdownLoading(false);
+         }
       }
-
-      setBreakdownLoading(false);
    };
 
    const handleCreateFromBreakdown = async () => {
@@ -195,11 +238,29 @@ export default function AiAssistant({ onTasksCreated }: AiAssistantProps) {
 
                <button
                   onClick={handleNaturalLanguage}
-                  disabled={nlLoading || !input.trim()}
+                  disabled={nlPhase !== 'idle' || !input.trim()}
                   className='w-full bg-accent-purple hover:bg-purple-700 disabled:opacity-40 disabled:cursor-not-allowed text-white font-medium py-2 rounded-lg text-sm transition-colors'
                >
-                  {nlLoading ? 'Generating...' : '✦ Generate tasks'}
+                  ✦ Generate tasks
                </button>
+
+               {nlPhase !== 'idle' && (
+                  <AiThinking
+                     ghosts={3}
+                     variant='task'
+                     startedAt={nlStartedAt}
+                     label={
+                        nlPhase === 'saving'
+                           ? 'Adding tasks…'
+                           : 'Claude is thinking…'
+                     }
+                     onCancel={
+                        nlPhase === 'thinking'
+                           ? () => nlAbort.current?.abort()
+                           : undefined
+                     }
+                  />
+               )}
 
                {nlMessage && (
                   <p
@@ -237,8 +298,17 @@ export default function AiAssistant({ onTasksCreated }: AiAssistantProps) {
                   disabled={breakdownLoading || !breakdownTitle.trim()}
                   className='w-full bg-accent-purple hover:bg-purple-700 disabled:opacity-40 disabled:cursor-not-allowed text-white font-medium py-2 rounded-lg text-sm transition-colors'
                >
-                  {breakdownLoading ? 'Breaking down...' : '✦ Break down task'}
+                  ✦ Break down task
                </button>
+
+               {breakdownLoading && (
+                  <AiThinking
+                     ghosts={3}
+                     variant='line'
+                     startedAt={breakdownStartedAt}
+                     onCancel={() => breakdownAbort.current?.abort()}
+                  />
+               )}
 
                {breakdownError && (
                   <p role='alert' className='text-xs text-accent-anthropic'>
@@ -247,7 +317,7 @@ export default function AiAssistant({ onTasksCreated }: AiAssistantProps) {
                )}
 
                {breakdownResult && (
-                  <div className='bg-dark-hover border border-dark-border rounded-lg p-4 space-y-3'>
+                  <div className='animate-enter bg-dark-hover border border-dark-border rounded-lg p-4 space-y-3'>
                      <div className='flex items-center justify-between'>
                         <p className='text-xs font-medium text-content-secondary'>
                            Suggested subtasks
@@ -261,14 +331,18 @@ export default function AiAssistant({ onTasksCreated }: AiAssistantProps) {
 
                      <ul className='space-y-1.5'>
                         {breakdownResult.subtasks?.map(
-                           (s: {
-                              id: string;
-                              title: string;
-                              completed: boolean;
-                           }) => (
+                           (
+                              s: {
+                                 id: string;
+                                 title: string;
+                                 completed: boolean;
+                              },
+                              i: number,
+                           ) => (
                               <li
                                  key={s.id}
-                                 className='flex items-center gap-2 text-sm text-content-primary'
+                                 style={{ '--i': i + 1 } as CSSProperties}
+                                 className='animate-enter flex items-center gap-2 text-sm text-content-primary'
                               >
                                  <span className='w-1 h-1 rounded-full bg-accent-purple flex-shrink-0' />
                                  {s.title}

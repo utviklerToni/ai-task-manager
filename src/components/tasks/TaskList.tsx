@@ -45,6 +45,10 @@ export default function TaskList({ initialTasks, userName }: TaskListProps) {
    const [pendingStatusIds, setPendingStatusIds] = useState<Set<string>>(
       new Set(),
    );
+   // Position of each task in the latest AI batch, for the staggered entrance.
+   const [enterOrder, setEnterOrder] = useState<Map<string, number>>(
+      new Map(),
+   );
 
    const firstName =
       userName?.split(' ')[0] || userName?.split('@')[0] || 'there';
@@ -185,6 +189,7 @@ export default function TaskList({ initialTasks, userName }: TaskListProps) {
    };
 
    const handleAiTasksCreated = (newTasks: Task[]) => {
+      setEnterOrder(new Map(newTasks.map((t, i) => [t.id, i])));
       setTasks((prev) => [...newTasks, ...prev]);
       setShowAi(false);
    };
@@ -437,6 +442,7 @@ export default function TaskList({ initialTasks, userName }: TaskListProps) {
                   task={task}
                   onStatusChange={handleStatusChange}
                   statusPending={pendingStatusIds.has(task.id)}
+                  enterIndex={enterOrder.get(task.id)}
                   onEdit={() => setEditTask(task)}
                   onDelete={() => handleDelete(task.id)}
                />

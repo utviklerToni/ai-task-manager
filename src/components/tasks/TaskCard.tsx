@@ -2,7 +2,7 @@
 
 import { Subtask, Task, TaskStatus } from '@/types';
 import { Bot, Loader2 } from 'lucide-react';
-import { useState } from 'react';
+import { CSSProperties, useState } from 'react';
 import toast from 'react-hot-toast';
 import Select from '@/components/ui/Select';
 
@@ -10,6 +10,8 @@ interface TaskCardProps {
    task: Task;
    onStatusChange: (id: string, status: TaskStatus) => void;
    statusPending?: boolean;
+   /** Set for freshly AI-created cards: their place in the staggered entrance. */
+   enterIndex?: number;
    onEdit: () => void;
    onDelete: () => void;
 }
@@ -32,6 +34,7 @@ export default function TaskCard({
    task,
    onStatusChange,
    statusPending = false,
+   enterIndex,
    onEdit,
    onDelete,
 }: TaskCardProps) {
@@ -61,7 +64,12 @@ export default function TaskCard({
    return (
       <div
          aria-busy={statusPending}
-         className={`bg-dark-card border border-dark-border rounded-xl p-4 transition-all ${task.status === 'done' ? 'opacity-60' : ''}`}
+         style={
+            enterIndex !== undefined
+               ? ({ '--i': enterIndex } as CSSProperties)
+               : undefined
+         }
+         className={`bg-dark-card border border-dark-border rounded-xl p-4 transition-all ${enterIndex !== undefined ? 'animate-enter' : ''} ${task.status === 'done' ? 'opacity-60' : ''}`}
       >
          <div className='flex items-start gap-3'>
             <button

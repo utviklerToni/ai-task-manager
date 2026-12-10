@@ -1,10 +1,12 @@
 'use client';
 
-import { useState } from 'react';
+import { CSSProperties, useEffect, useRef, useState } from 'react';
 import { Loader2 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { Task, TaskPriority, TaskStatus } from '@/types';
+import { isAbortError } from '@/lib/abort';
 import AiUsageWarning from '@/components/ai/AiUsageWarning';
+import AiThinking from '@/components/ai/AiThinking';
 import Select from '@/components/ui/Select';
 
 interface TaskFormProps {
@@ -44,7 +46,17 @@ export default function TaskForm({ task, onSubmit, onCancel }: TaskFormProps) {
          ? [...CATEGORY_OPTIONS, { value: task.category, label: task.category }]
          : CATEGORY_OPTIONS;
    const [aiLoading, setAiLoading] = useState(false);
+   const [aiStartedAt, setAiStartedAt] = useState(0);
    const [aiError, setAiError] = useState('');
+   const [aiSuggestion, setAiSuggestion] = useState<{
+      priority?: TaskPriority;
+      estimated_minutes?: number;
+      message?: string;
+   } | null>(null);
+   const aiAbort = useRef<AbortController | null>(null);
+
+   // Closing the modal cancels an in-flight suggestion.
+   useEffect(() => () => aiAbort.current?.abort(), []);
 
    const handleSubmit = async (e: React.FormEvent) => {
       e.preventDefault();
@@ -67,31 +79,44 @@ export default function TaskForm({ task, onSubmit, onCancel }: TaskFormProps) {
 
    const handleAiSuggest = async () => {
       if (!title.trim()) return;
+      const controller = new AbortController();
+      aiAbort.current = controller;
+      setAiStartedAt(performance.now());
       setAiLoading(true);
       setAiError('');
+      setAiSuggestion(null);
 
       try {
          const res = await fetch('/api/ai', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ action: 'priority', title, description }),
+            signal: controller.signal,
          });
          const data = await res.json();
+         if (controller.signal.aborted) return;
          if (!res.ok) {
             throw new Error(data.error || 'AI suggestion failed. Try again.');
          }
          if (data.priority) setPriority(data.priority);
          if (data.estimated_minutes)
             setEstimatedMinutes(data.estimated_minutes.toString());
+         setAiSuggestion(data);
       } catch (error) {
-         const message = error instanceof Error
-            ? error.message
-            : 'AI suggestion failed. Try again.';
-         setAiError(message);
-         toast.error(message);
+         // A cancelled request is not an error: no message, no toast.
+         if (!isAbortError(error)) {
+            const message = error instanceof Error
+               ? error.message
+               : 'AI suggestion failed. Try again.';
+            setAiError(message);
+            toast.error(message);
+         }
+      } finally {
+         if (aiAbort.current === controller) {
+            aiAbort.current = null;
+            setAiLoading(false);
+         }
       }
-
-      setAiLoading(false);
    };
 
    return (
@@ -184,8 +209,52 @@ export default function TaskForm({ task, onSubmit, onCancel }: TaskFormProps) {
                disabled={aiLoading || !title.trim()}
                className='w-full border border-accent-purple text-accent-purple hover:bg-purple-950 text-sm font-medium py-2 rounded-lg transition-colors disabled:opacity-40'
             >
-               {aiLoading ? 'Thinking...' : '✦ AI: Suggest priority & estimate'}
+               ✦ AI: Suggest priority & estimate
             </button>
+
+            {aiLoading && (
+               <AiThinking
+                  ghosts={2}
+                  variant='line'
+                  startedAt={aiStartedAt}
+                  onCancel={() => aiAbort.current?.abort()}
+               />
+            )}
+
+            {aiSuggestion && !aiLoading && (
+               <div className='animate-enter bg-dark-hover border border-dark-border rounded-lg p-3 space-y-1.5 text-sm'>
+                  {aiSuggestion.priority && (
+                     <p
+                        className='animate-enter text-content-secondary'
+                        style={{ '--i': 1 } as CSSProperties}
+                     >
+                        Priority set to{' '}
+                        <span className='font-medium text-content-primary'>
+                           {aiSuggestion.priority}
+                        </span>
+                     </p>
+                  )}
+                  {aiSuggestion.estimated_minutes && (
+                     <p
+                        className='animate-enter text-content-secondary'
+                        style={{ '--i': 2 } as CSSProperties}
+                     >
+                        Estimate set to{' '}
+                        <span className='font-medium text-content-primary tabular-nums'>
+                           {aiSuggestion.estimated_minutes} min
+                        </span>
+                     </p>
+                  )}
+                  {aiSuggestion.message && (
+                     <p
+                        className='animate-enter text-xs text-content-muted italic'
+                        style={{ '--i': 3 } as CSSProperties}
+                     >
+                        {aiSuggestion.message}
+                     </p>
+                  )}
+               </div>
+            )}
 
             {aiError && (
                <p role='alert' className='text-xs text-accent-anthropic'>
