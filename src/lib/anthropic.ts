@@ -7,11 +7,19 @@ const client = new Anthropic({
 
 const MODEL = process.env.ANTHROPIC_MODEL ?? 'claude-sonnet-5-5';
 
+// `result` is what the API route sends to the client; `usage` and
+// `stop_reason` are for server-side timing logs only.
+export interface AiCallResult {
+   result: AiResponse;
+   usage: Anthropic.Usage;
+   stop_reason: Anthropic.Message['stop_reason'];
+}
+
 // Break down a natural language task description into subtasks
 export async function breakdownTask(
    title: string,
    description?: string,
-): Promise<AiResponse> {
+): Promise<AiCallResult> {
    const prompt = `You are a productivity assistant. Break down this task into actionable subtasks.
 
 Task: "${title}"
@@ -42,12 +50,16 @@ Generate 3-6 specific, actionable subtasks. Be concise.`;
 
    const block = response.content.find((b) => b.type === 'text');
    const text = block?.type === 'text' ? block.text : '';
+   const meta = { usage: response.usage, stop_reason: response.stop_reason };
 
    try {
       const clean = text.replace(/```json|```/g, '').trim();
-      return JSON.parse(clean);
+      return { result: JSON.parse(clean), ...meta };
    } catch {
-      return { message: 'Could not parse AI response', subtasks: [] };
+      return {
+         result: { message: 'Could not parse AI response', subtasks: [] },
+         ...meta,
+      };
    }
 }
 
@@ -55,7 +67,7 @@ Generate 3-6 specific, actionable subtasks. Be concise.`;
 export async function suggestPriority(
    title: string,
    description?: string,
-): Promise<AiResponse> {
+): Promise<AiCallResult> {
    const prompt = `You are a productivity assistant. Suggest a priority level for this task.
 
 Task: "${title}"
@@ -83,14 +95,18 @@ Priority must be exactly one of: "low", "medium", "high"`;
 
    const block = response.content.find((b) => b.type === 'text');
    const text = block?.type === 'text' ? block.text : '';
+   const meta = { usage: response.usage, stop_reason: response.stop_reason };
 
    try {
       const clean = text.replace(/```json|```/g, '').trim();
-      return JSON.parse(clean);
+      return { result: JSON.parse(clean), ...meta };
    } catch {
       return {
-         priority: 'medium' as TaskPriority,
-         message: 'Default priority assigned',
+         result: {
+            priority: 'medium' as TaskPriority,
+            message: 'Default priority assigned',
+         },
+         ...meta,
       };
    }
 }
@@ -98,7 +114,7 @@ Priority must be exactly one of: "low", "medium", "high"`;
 // Create tasks from natural language
 export async function createTasksFromNaturalLanguage(
    input: string,
-): Promise<AiResponse> {
+): Promise<AiCallResult> {
    const prompt = `You are a productivity assistant. Convert this natural language input into structured tasks.
 
 Input: "${input}"
@@ -137,11 +153,15 @@ Generate 1-4 tasks maximum. Be specific and actionable.`;
 
    const block = response.content.find((b) => b.type === 'text');
    const text = block?.type === 'text' ? block.text : '';
+   const meta = { usage: response.usage, stop_reason: response.stop_reason };
 
    try {
       const clean = text.replace(/```json|```/g, '').trim();
-      return JSON.parse(clean);
+      return { result: JSON.parse(clean), ...meta };
    } catch {
-      return { message: 'Could not parse AI response', tasks: [] };
+      return {
+         result: { message: 'Could not parse AI response', tasks: [] },
+         ...meta,
+      };
    }
 }

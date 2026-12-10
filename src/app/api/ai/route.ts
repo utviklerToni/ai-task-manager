@@ -2,13 +2,30 @@ import { NextRequest, NextResponse } from 'next/server';
 import { auth } from '@/lib/auth';
 import { createSupabaseAdminClient } from '@/lib/supabase';
 import {
+   AiCallResult,
    breakdownTask,
    suggestPriority,
    createTasksFromNaturalLanguage,
 } from '@/lib/anthropic';
+import { createTimer, Timer } from '@/lib/timing';
 
 export async function POST(request: NextRequest) {
-   const session = await auth();
+   const timer = createTimer();
+   let response: NextResponse;
+   try {
+      response = await handlePost(request, timer);
+   } catch (error) {
+      // Log timing for unexpected errors too, then keep the original behaviour.
+      timer.log('ai');
+      throw error;
+   }
+   response.headers.set('Server-Timing', timer.serverTimingHeader());
+   timer.log('ai');
+   return response;
+}
+
+async function handlePost(request: NextRequest, timer: Timer) {
+   const session = await timer.step('auth', () => auth());
    if (!session?.user?.id) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
    }
@@ -51,9 +68,12 @@ export async function POST(request: NextRequest) {
    let headers: Record<string, string> = {};
    try {
       // A fresh client cannot inherit a user's token from credential sign-in.
-      const { data: quota, error } = await createSupabaseAdminClient()
-         .rpc('consume_ai_request', { p_user_id: session.user.id })
-         .single<{ allowed: boolean; remaining: number; reset_at: string }>();
+      const userId = session.user.id;
+      const { data: quota, error } = await timer.step('quota', async () =>
+         createSupabaseAdminClient()
+            .rpc('consume_ai_request', { p_user_id: userId })
+            .single<{ allowed: boolean; remaining: number; reset_at: string }>(),
+      );
 
       // Fail closed if the database/migration is unavailable.
       if (error || !quota || typeof quota.allowed !== 'boolean') {
@@ -89,17 +109,31 @@ export async function POST(request: NextRequest) {
          );
       }
 
+      // Only token counts and stop_reason are logged, never prompts or output.
+      const callClaude = async (fn: () => Promise<AiCallResult>) => {
+         const { result, usage, stop_reason } = await timer.step('claude', fn);
+         timer.set('output_tokens', usage.output_tokens);
+         timer.set('stop_reason', stop_reason);
+         return result;
+      };
+
       switch (action) {
          case 'breakdown':
-            const breakdown = await breakdownTask(title, description);
+            const breakdown = await callClaude(() =>
+               breakdownTask(title, description),
+            );
             return NextResponse.json(breakdown, { headers });
 
          case 'priority':
-            const priority = await suggestPriority(title, description);
+            const priority = await callClaude(() =>
+               suggestPriority(title, description),
+            );
             return NextResponse.json(priority, { headers });
 
          case 'natural-language':
-            const tasks = await createTasksFromNaturalLanguage(input);
+            const tasks = await callClaude(() =>
+               createTasksFromNaturalLanguage(input),
+            );
             return NextResponse.json(tasks, { headers });
 
          default:
